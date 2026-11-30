@@ -268,7 +268,8 @@ public class PdvPixService(
 
         pix.Status = removida.Status ?? "REMOVIDA_PELO_USUARIO_RECEBEDOR";
         await db.SaveChangesAsync();
-        logger.LogInformation("Pix do PDV {TxId} cancelado pelo caixa.", txId);
+        // txid do banco (não o da URL): log não carrega valor digitado por quem chamou
+        logger.LogInformation("Pix do PDV {TxId} cancelado pelo caixa.", pix.TxId);
         return new PdvPixStatusDto(pix.Status, null, null);
     }
 
