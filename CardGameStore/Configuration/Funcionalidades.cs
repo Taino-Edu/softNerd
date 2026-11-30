@@ -60,9 +60,21 @@ public static class Funcionalidades
     public const string AvisoInscricaoLoja = "aviso-inscricao-loja";
     public const string ComandaPelaConta = "comanda-pela-conta";
     public const string CadastroCartaTelas = "cadastro-carta-telas";
+    public const string LigaPontoParticipacao = "liga-ponto-participacao";
 
     public static readonly IReadOnlyList<Funcionalidade> Catalogo =
     [
+
+        new(LigaPontoParticipacao,
+            Nome:       "Liga: ponto de participação pra todos",
+            OQueMuda:   "Na Liga, todo jogador ganha 1 ponto por etapa jogada, somado à colocação: 1º = 11, 2º = 8, 3º = 6, 4º = 4, " +
+                        "demais = 1. Vale a partir de novembro de 2026 (os meses antes disso ficam como foram premiados). " +
+                        "Empate em pontos: fica na frente quem jogou mais etapas no mês e, depois, quem venceu mais etapas.",
+            SeDesligar: "Volta a pontuação antiga em todos os meses: 1º = 10, 2º = 7, 3º = 5, 4º = 3 e só os demais ganham o ponto de participação. " +
+                        "O desempate continua o mesmo.",
+            Padrao:     true,
+            Desde:      "v1.104.0",
+            RevisarEm:  new DateOnly(2027, 2, 1)),
 
         new(CadastroCartaTelas,
             Nome:       "Mercado de Cartas: cadastro da carta em telas próprias",

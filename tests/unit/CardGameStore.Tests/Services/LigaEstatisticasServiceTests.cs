@@ -82,7 +82,7 @@ public class LigaEstatisticasServiceTests
 
         r.Ranking.Select(l => (l.Nome, l.Pontos, l.Etapas, l.Titulos, l.Top4)).Should().Equal(
             ("Ana", 17, 2, 1, 2), ("Beto", 17, 2, 1, 2), ("Caio", 5, 1, 0, 1));
-        r.Ranking.Select(l => l.Posicao).Should().Equal(1, 2, 3);
+        r.Ranking.Select(l => l.Posicao).Should().Equal([1, 1, 3], "pontos iguais dividem a posição");
         r.Resumo.Etapas.Should().Be(2);
         r.Resumo.JogadoresUnicos.Should().Be(3);
         r.Resumo.MediaPorEtapa.Should().Be(2.5);

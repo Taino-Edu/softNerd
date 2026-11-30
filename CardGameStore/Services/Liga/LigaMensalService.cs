@@ -7,7 +7,10 @@
 //   2. LigaMensalManualEntry — lançamento manual do admin, pra migrar o histórico
 //      anotado à mão ou corrigir pontuação sem cadastrar um campeonato inteiro.
 //
-// Pontuação por colocação: 1º=10, 2º=7, 3º=5, 4º=3, demais colocados=1.
+// Pontuação por colocação: RegraDePontosLiga — 1º=10, 2º=7, 3º=5, 4º=3, demais=1; desde nov/2026
+// (chave liga-ponto-participacao) o ponto de participação vale pra todos: 1º=11, 2º=8, 3º=6, 4º=4, demais=1.
+// Desempate (Maikon, 30/11/2026), só com os dados do mês: mais etapas jogadas, depois mais etapas
+// vencidas (1º lugar). Empatado em tudo isso divide a posição (Position): 1º, 1º, 3º.
 // O mês é o do calendário de Brasília (campeonato às 22h do dia 31 é do mês 31).
 // Uma linha por jogador (RankingPorJogador); campeonato cancelado não soma.
 // =============================================================================
@@ -42,7 +45,8 @@ public class LigaMensalService
         _db = db;
     }
 
-    /// <summary>Pontos por colocação: 1º=10, 2º=7, 3º=5, 4º=3, demais=1.</summary>
+    /// <summary>Pontos por colocação na regra antiga: 1º=10, 2º=7, 3º=5, 4º=3, demais=1.
+    /// Pra somar na Liga use <see cref="RegraDePontosLiga.Pontos"/>, que sabe a data do evento.</summary>
     public static int PontosPorColocacao(int colocacao) => colocacao switch
     {
         1 => 10,
@@ -86,7 +90,7 @@ public class LigaMensalService
             .Where(e => e.Ano == anoAlvo && e.Mes == mesAlvo)
             .ToListAsync();
 
-        var ranking = RankingPorJogador(participantes, manuais);
+        var ranking = RankingPorJogador(participantes, manuais, await RegraDePontosLiga.CarregarAsync(_db));
 
         return new LigaMensalDto
         {
@@ -103,7 +107,8 @@ public class LigaMensalService
     /// pra saber de quem é, então vira linha própria. Campeonato cancelado não soma.
     /// </summary>
     internal static List<LigaMensalRankingDto> RankingPorJogador(
-        IEnumerable<ChampionshipParticipant> participantes, IEnumerable<LigaMensalManualEntry> manuais)
+        IEnumerable<ChampionshipParticipant> participantes, IEnumerable<LigaMensalManualEntry> manuais,
+        RegraDePontosLiga regra)
     {
         var porJogador = participantes
             .Where(p => p.Championship.Status != ChampionshipStatus.Cancelado)
@@ -112,8 +117,9 @@ public class LigaMensalService
             {
                 UserId        = g.Key,
                 PlayerName    = g.First().User?.Name ?? "Jogador",
-                TotalPoints   = g.Sum(p => PontosPorColocacao(p.Placement!.Value)),
+                TotalPoints   = g.Sum(p => regra.Pontos(p.Placement!.Value, p.Championship.StartDate)),
                 EventsPlayed  = g.Count(),
+                Titles        = g.Count(p => p.Placement == 1),
                 BestPlacement = g.Min(p => p.Placement!.Value),
                 Decks         = DecksOrdenados(g.Select(p => p.DeckName)),
                 Pokemon       = g.First().User?.PokemonFavorito,
@@ -149,12 +155,29 @@ public class LigaMensalService
         return porJogador.Concat(soManual.Values).ToList();
     }
 
-    /// <summary>Mais pontos primeiro; empate: quem jogou mais eventos; depois o nome.</summary>
-    internal static List<LigaMensalRankingDto> Ordenar(IEnumerable<LigaMensalRankingDto> linhas) => linhas
-        .OrderByDescending(r => r.TotalPoints)
-        .ThenByDescending(r => r.EventsPlayed)
-        .ThenBy(r => r.PlayerName)
-        .ToList();
+    /// <summary>
+    /// Mais pontos primeiro. Desempate do Maikon (30/11/2026), só com o que aconteceu no período:
+    /// 1) quem jogou mais etapas; 2) quem venceu mais etapas (1º lugar na etapa inteira — sem confronto
+    /// direto nem % de vitória). Empatado nos três divide a posição (1º, 1º, 3º); o nome só deixa a
+    /// lista numa ordem fixa, não muda a posição. Antes o último desempate era a ordem alfabética.
+    /// </summary>
+    internal static List<LigaMensalRankingDto> Ordenar(IEnumerable<LigaMensalRankingDto> linhas)
+    {
+        var ordenadas = linhas
+            .OrderByDescending(r => r.TotalPoints)
+            .ThenByDescending(r => r.EventsPlayed)
+            .ThenByDescending(r => r.Titles)
+            .ThenBy(r => r.PlayerName)
+            .ToList();
+        for (var i = 0; i < ordenadas.Count; i++)
+            ordenadas[i].Position = i > 0 && MesmaPosicao(ordenadas[i], ordenadas[i - 1])
+                ? ordenadas[i - 1].Position
+                : i + 1;
+        return ordenadas;
+    }
+
+    private static bool MesmaPosicao(LigaMensalRankingDto a, LigaMensalRankingDto b) =>
+        a.TotalPoints == b.TotalPoints && a.EventsPlayed == b.EventsPlayed && a.Titles == b.Titles;
 
     /// <summary>Meses que têm campeonato com colocação ou lançamento manual, do mais novo pro mais antigo.</summary>
     public async Task<List<LigaMensalMesDto>> MesesComDadosAsync()

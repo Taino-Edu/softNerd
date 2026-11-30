@@ -4,6 +4,8 @@ import { useEffect, useState, useCallback } from 'react'
 import Link from 'next/link'
 import toast from 'react-hot-toast'
 import { PageHeader } from '@/components/ui/PageHeader'
+import { useFuncionalidade } from '@/lib/useFuncionalidade'
+import { pontosPorColocacao, valeParticipacao } from '@/components/liga/admin/nomes'
 import {
   Medal, Award, Loader2, Layers, ChevronDown, Check, Swords, ExternalLink,
   Plus, Pencil, Trash2, X, PenLine,
@@ -20,14 +22,11 @@ function brYearMonth(iso: string) {
     .format(new Date(iso))
 }
 
-/** Mesma pontuação usada no backend: 1º=10, 2º=7, 3º=5, 4º=3, demais=1. */
-function pontosPorColocacao(p: number) {
-  return p === 1 ? 10 : p === 2 ? 7 : p === 3 ? 5 : p === 4 ? 3 : 1
-}
-
-function PlacementRow({ championshipId, p, onSaved }: {
+function PlacementRow({ championshipId, p, participacao, onSaved }: {
   championshipId: string
   p: ChampionshipParticipant
+  /** Regra nova (ponto de participação pra todos) vale pra este campeonato? */
+  participacao: boolean
   onSaved: () => void
 }) {
   const [valor, setValor]   = useState(p.placement?.toString() ?? '')
@@ -59,7 +58,7 @@ function PlacementRow({ championshipId, p, onSaved }: {
         className="input w-16 text-center px-2 py-1 text-sm"
       />
       {valor && parseInt(valor, 10) > 0 && (
-        <span className="text-xs font-bold text-brand-400 w-14 text-right">{pontosPorColocacao(parseInt(valor, 10))} pts</span>
+        <span className="text-xs font-bold text-brand-400 w-14 text-right">{pontosPorColocacao(parseInt(valor, 10), participacao)} pts</span>
       )}
       <button
         onClick={salvar}
@@ -76,6 +75,7 @@ function PlacementRow({ championshipId, p, onSaved }: {
 function ChampionshipCard({ ch, onPlacementSaved }: { ch: Championship; onPlacementSaved: () => void }) {
   const [participants, setParticipants] = useState<ChampionshipParticipant[] | null>(null)
   const [open, setOpen] = useState(false)
+  const participacaoLigada = useFuncionalidade('liga-ponto-participacao')
 
   const load = useCallback(() => {
     championshipApi.participants(ch.id).then(r => setParticipants(r.data)).catch(() => setParticipants([]))
@@ -103,6 +103,7 @@ function ChampionshipCard({ ch, onPlacementSaved }: { ch: Championship; onPlacem
             <div className="divide-y divide-surface-500/60">
               {participants.map(p => (
                 <PlacementRow key={p.id} championshipId={ch.id} p={p}
+                  participacao={valeParticipacao(ch.startDate, participacaoLigada)}
                   onSaved={() => { load(); onPlacementSaved() }} />
               ))}
             </div>
@@ -292,13 +293,14 @@ export default function AdminLigaMensalPage() {
               <div className="card p-6 text-center text-sm text-gray-500">Nenhuma pontuação registrada neste mês ainda.</div>
             ) : (
               <div className="space-y-2">
-                {data?.ranking.map((r, i) => {
-                  const isTop4 = i < 4
-                  const MedalIcon = i < 3 ? Medal : (isTop4 ? Award : null)
+                {data?.ranking.map(r => {
+                  // Pela posição: quem empata em tudo (pontos, etapas, vitórias) divide a posição e a medalha
+                  const isTop4 = r.position <= 4
+                  const MedalIcon = r.position <= 3 ? Medal : (isTop4 ? Award : null)
                   return (
                     <div key={r.userId} className={`card p-3 flex items-center gap-3 ${isTop4 ? 'border-brand-500/40' : ''}`}>
                       <div className="w-7 flex-shrink-0 flex items-center justify-center">
-                        {MedalIcon ? <MedalIcon className={`w-5 h-5 ${MEDAL_COLOR[i]}`} /> : <span className="text-sm font-bold text-gray-500">{i + 1}º</span>}
+                        {MedalIcon ? <MedalIcon className={`w-5 h-5 ${MEDAL_COLOR[r.position - 1]}`} /> : <span className="text-sm font-bold text-gray-500">{r.position}º</span>}
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="font-semibold text-white text-sm truncate">{r.playerName}</p>

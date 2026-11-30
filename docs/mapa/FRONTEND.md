@@ -24,7 +24,7 @@
 | `/admin/integracoes` | `app/admin/integracoes/page.tsx` | `ui/Badge`, `ui/PageHeader` |
 | `/admin/lgpd/documento/[id]` | `app/admin/lgpd/documento/[id]/page.tsx` | — |
 | `/admin/lgpd` | `app/admin/lgpd/page.tsx` | `ui/Badge`, `ui/PageHeader`, `ui/Table` |
-| `/admin/liga-mensal` | `app/admin/liga-mensal/page.tsx` | `ui/PageHeader` |
+| `/admin/liga-mensal` | `app/admin/liga-mensal/page.tsx` | `liga/admin/nomes`, `ui/PageHeader` |
 | `/admin/liguinha/[id]` | `app/admin/liguinha/[id]/page.tsx` | `liga/PainelTorneio`, `liga/SpriteDeck`, `liga/TabelaTorneio`, `liga/admin/EscolherEntrada`, `liga/admin/HistoricoRodadas`, `liga/admin/Janela`, `liga/admin/JogadoresTorneio`, `liga/admin/nomes`, `ui/Badge` |
 | `/admin/liguinha/liga` | `app/admin/liguinha/liga/page.tsx` | `liga/SpriteDeck`, `liga/admin/nomes`, `ui/PageHeader` |
 | `/admin/liguinha` | `app/admin/liguinha/page.tsx` | `liga/admin/CriarTorneio`, `liga/admin/EscolherEntrada`, `liga/admin/LancarEtapa`, `liga/admin/nomes`, `ui/Badge`, `ui/PageHeader` |
@@ -56,7 +56,7 @@
 | `/entrar` | `app/entrar/page.tsx` | `GoogleLoginButton`, `auth/Moldura` |
 | `/lgpd` | `app/lgpd/page.tsx` | `ThemeToggle` |
 | `/liga/jogar` | `app/liga/jogar/page.tsx` | `liga/AnimacaoResultado`, `liga/AvatarJogador`, `liga/Relogio`, `liga/SpriteDeck`, `liga/TabelaTorneio` |
-| `/liga` | `app/liga/page.tsx` | `liga/AvatarJogador`, `liga/SpriteDeck` |
+| `/liga` | `app/liga/page.tsx` | `liga/AvatarJogador`, `liga/SpriteDeck`, `liga/admin/nomes` |
 | `/liga/torneio/[id]` | `app/liga/torneio/[id]/page.tsx` | `liga/TelaoNovo` |
 | `/login` | `app/login/page.tsx` | `auth/Moldura` |
 | `/mesa/[mesa]` | `app/mesa/[mesa]/page.tsx` | `GoogleLoginButton` |
