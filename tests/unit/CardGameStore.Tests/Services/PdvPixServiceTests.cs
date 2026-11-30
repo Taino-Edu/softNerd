@@ -301,4 +301,77 @@ public class PdvPixServiceTests
 
         await acao.Should().ThrowAsync<InvalidOperationException>().WithMessage("*Estoque insuficiente*");
     }
+
+    // ── Revisão do Codex no PR #203 ───────────────────────────────────────────
+
+    [Fact]
+    public async Task Status_VendaEntrouMasOResteDoPagamentoFalhou_MostraPendenciaENaoSucesso()
+    {
+        var db = CreateDb();
+        var vendaGravada = new VendaAvulsaDto { Id = "venda-1", ClientName = "Maria", PaymentMethod = PaymentMethod.Pix };
+        var vendas = new Mock<IVendaAvulsaService>();
+        vendas.Setup(v => v.CalcularAsync(It.IsAny<VendaAvulsaRequest>()))
+            .ReturnsAsync(new VendaAvulsaTotais(5000, 0, 0, 5000, PaymentMethod.Pix, 3000, PaymentMethod.Cashback, 2000));
+        // A venda entra no Mongo e o cashback falha depois (saldo gasto entre o QR e o pagamento)
+        vendas.Setup(v => v.RegisterAsync(It.IsAny<VendaAvulsaRequest>(), It.IsAny<Guid>(), It.IsAny<string>()))
+            .ThrowsAsync(new InvalidOperationException("Saldo cashback insuficiente para o segundo pagamento."));
+        vendas.Setup(v => v.BuscarVendaDoPixAsync(It.IsAny<string>())).ReturnsAsync(vendaGravada);
+        var (pdv, _) = Servicos(db, InterMock("CONCLUIDA").Object, vendas.Object);
+        var qr = await pdv.GerarAsync(Venda("Pix", "Cashback", 2000), AdminId, "Caixa");
+
+        var status = await pdv.StatusAsync(qr.TxId, AdminId);
+
+        status.Venda!.Id.Should().Be("venda-1");
+        status.Erro.Should().Contain("Saldo cashback insuficiente", "a venda entrou incompleta: não é sucesso");
+        db.ChangeTracker.Clear();
+        (await db.PixCobrancas.SingleAsync()).VendaAvulsaId.Should().Be("venda-1", "a venda existe: ninguém registra outra");
+        vendas.Verify(v => v.RegisterAsync(It.IsAny<VendaAvulsaRequest>(), It.IsAny<Guid>(), It.IsAny<string>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Registrar_MongoFalha_DevolveOEstoqueBaixado()
+    {
+        var db = CreateDb();
+        var produto = new Product { Id = Guid.NewGuid(), Name = "Booster", Category = "MTG", PriceInCents = 3000, StockQuantity = 5, IsActive = true };
+        db.Products.Add(produto);
+        await db.SaveChangesAsync();
+        var colecao = new Mock<IMongoCollection<CardGameStore.Models.MongoDB.VendaAvulsa>>();
+        colecao.Setup(c => c.InsertOneAsync(It.IsAny<CardGameStore.Models.MongoDB.VendaAvulsa>(), It.IsAny<InsertOneOptions>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new TimeoutException("Mongo fora"));
+        var mongo = new Mock<IMongoDatabase>();
+        mongo.Setup(m => m.GetCollection<CardGameStore.Models.MongoDB.VendaAvulsa>(It.IsAny<string>(), It.IsAny<MongoCollectionSettings>()))
+            .Returns(colecao.Object);
+        var service = new VendaAvulsaService(db, mongo.Object, NullLogger<VendaAvulsaService>.Instance,
+            new Mock<IServiceScopeFactory>().Object, new Mock<IHubContext<ComandaHub>>().Object);
+
+        var acao = () => service.RegisterAsync(new VendaAvulsaRequest
+        {
+            PaymentMethod = "Pix", Items = [new VendaAvulsaItemRequest { ProductId = produto.Id, Quantity = 2 }],
+        }, AdminId, "Caixa");
+
+        await acao.Should().ThrowAsync<TimeoutException>();
+        db.ChangeTracker.Clear();
+        (await db.Products.FindAsync(produto.Id))!.StockQuantity.Should().Be(5, "a venda não entrou: o estoque volta");
+    }
+
+    [Fact]
+    public async Task Registrar_SegundoPagamentoInvalido_NaoMexeNoEstoque()
+    {
+        var db = CreateDb();
+        var produto = new Product { Id = Guid.NewGuid(), Name = "Booster", Category = "MTG", PriceInCents = 3000, StockQuantity = 5, IsActive = true };
+        db.Products.Add(produto);
+        await db.SaveChangesAsync();
+        var service = new VendaAvulsaService(db, new Mock<IMongoDatabase>().Object, NullLogger<VendaAvulsaService>.Instance,
+            new Mock<IServiceScopeFactory>().Object, new Mock<IHubContext<ComandaHub>>().Object);
+
+        var acao = () => service.RegisterAsync(new VendaAvulsaRequest
+        {
+            PaymentMethod = "Pix", SecondPaymentMethod = "Dinheiro", SecondPaymentAmountInCents = 9000, // maior que o total
+            Items = [new VendaAvulsaItemRequest { ProductId = produto.Id, Quantity = 1 }],
+        }, AdminId, "Caixa");
+
+        await acao.Should().ThrowAsync<InvalidOperationException>();
+        db.ChangeTracker.Clear();
+        (await db.Products.FindAsync(produto.Id))!.StockQuantity.Should().Be(5);
+    }
 }

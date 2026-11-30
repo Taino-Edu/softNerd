@@ -35,8 +35,10 @@ public class PdvPixException(string message, int statusCode) : Exception(message
     public int StatusCode { get; } = statusCode;
 }
 
-/// <summary>A venda montada no caixa, guardada com a cobrança até o Pix cair.</summary>
-internal sealed record VendaPdvGuardada(VendaAvulsaRequest Venda, string Vendedor);
+/// <summary>A venda montada no caixa, guardada com a cobrança até o Pix cair. Pendencia = a venda
+/// entrou, mas a outra parte do pagamento (cashback, pontos, crediário) falhou — fica gravada pra
+/// qualquer conferência seguinte (tela ou robô) continuar mostrando, em vez de dar como resolvido.</summary>
+internal sealed record VendaPdvGuardada(VendaAvulsaRequest Venda, string Vendedor, string? Pendencia = null);
 
 /// <summary>
 /// Grava a venda do PDV quando o Pix dela cai. Separado do <see cref="PdvPixService"/> porque a
@@ -53,6 +55,7 @@ public class PdvPixVendaService(AppDbContext db, IVendaAvulsaService vendas, ILo
     /// <summary>
     /// Pix do PDV pago: grava a venda (uma só). Devolve a venda — também quando outro caminho já
     /// gravou — ou o motivo de não ter gravado. (null, null) = outro caminho está gravando agora.
+    /// (venda, erro) = a venda entrou, mas o que vem depois dela (cashback, pontos, crediário) falhou.
     /// </summary>
     public async Task<(VendaAvulsaDto? Venda, string? Erro)> RegistrarVendaDoPagamentoAsync(PixCobranca pix)
     {
@@ -65,12 +68,18 @@ public class PdvPixVendaService(AppDbContext db, IVendaAvulsaService vendas, ILo
             .Where(p => p.Id == pix.Id && p.VendaAvulsaId == null)
             .ExecuteUpdateAsync(s => s.SetProperty(p => p.VendaAvulsaId, marca));
         if (claimed == 0)
-            // Já gravada (ou sendo gravada agora pelo robô/tela): devolve o que existir.
-            return (await vendas.BuscarVendaDoPixAsync(pix.TxId), null);
+        {
+            // Já gravada (ou sendo gravada agora pelo robô/tela): devolve o que existir, com a
+            // pendência se a gravação deixou uma (relida do banco: quem gravou pode ter sido outro).
+            var existente = await vendas.BuscarVendaDoPixAsync(pix.TxId);
+            if (existente is null) return (null, null);
+            var json = await db.PixCobrancas.AsNoTracking().Where(p => p.Id == pix.Id)
+                .Select(p => p.VendaAvulsaPedidoJson).FirstOrDefaultAsync();
+            var pendente = Ler(json)?.Pendencia;
+            return (existente, pendente is null ? null : MensagemDaPendencia(pendente));
+        }
 
-        VendaPdvGuardada? guardada;
-        try { guardada = JsonSerializer.Deserialize<VendaPdvGuardada>(pix.VendaAvulsaPedidoJson!); }
-        catch (JsonException) { guardada = null; }
+        var guardada = Ler(pix.VendaAvulsaPedidoJson);
         if (guardada?.Venda is null)
         {
             logger.LogError("Pix {TxId} do PDV pago, mas a venda guardada não pôde ser lida.", pix.TxId);
@@ -104,8 +113,17 @@ public class PdvPixVendaService(AppDbContext db, IVendaAvulsaService vendas, ILo
                 var gravada = await vendas.BuscarVendaDoPixAsync(pix.TxId);
                 if (gravada is not null)
                 {
+                    // A venda entrou, mas a outra parte do pagamento (cashback, pontos, crediário) não:
+                    // não é sucesso. A tela mostra e a loja é avisada — a cobrança já tem venda, então
+                    // a próxima conferência não repetiria o aviso.
+                    var pendencia = ex is InvalidOperationException ? ex.Message : "erro ao lançar a outra parte do pagamento";
+                    var comPendencia = JsonSerializer.Serialize(guardada with { Pendencia = pendencia });
+                    await db.PixCobrancas.Where(p => p.Id == pix.Id)
+                        .ExecuteUpdateAsync(s => s.SetProperty(p => p.VendaAvulsaPedidoJson, comPendencia));
+                    pix.VendaAvulsaPedidoJson = comPendencia;
                     await Vincular(pix, marca, gravada.Id);
-                    return (gravada, null);
+                    await AvisarPendenciaAsync(pix, gravada, pendencia);
+                    return (gravada, MensagemDaPendencia(pendencia));
                 }
             }
             catch (Exception ex2)
@@ -119,6 +137,34 @@ public class PdvPixVendaService(AppDbContext db, IVendaAvulsaService vendas, ILo
                 .ExecuteUpdateAsync(s => s.SetProperty(p => p.VendaAvulsaId, (string?)null));
             var motivo = ex is InvalidOperationException ? ex.Message : "erro ao gravar a venda";
             return (null, $"O Pix foi pago, mas a venda não entrou ({motivo}). Registre a venda como Pix, sem QR.");
+        }
+    }
+
+    private static VendaPdvGuardada? Ler(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return null;
+        try { return JsonSerializer.Deserialize<VendaPdvGuardada>(json); }
+        catch (JsonException) { return null; }
+    }
+
+    private static string MensagemDaPendencia(string pendencia) =>
+        $"O Pix foi pago e a venda entrou, mas a outra parte do pagamento não foi lançada ({pendencia}). " +
+        "Receba essa parte do cliente e corrija a forma de pagamento da venda.";
+
+    private async Task AvisarPendenciaAsync(PixCobranca pix, VendaAvulsaDto venda, string pendencia)
+    {
+        try
+        {
+            EquipeDaLoja.Avisar(db, await EquipeDaLoja.QuemRecebeAsync(db, Permissao.Pdv),
+                "Venda do Pix com pendência",
+                $"O Pix de {Common.Dinheiro.Brl(pix.ValorEmReais)} de {venda.ClientName ?? "um cliente"} caiu e a venda entrou, " +
+                $"mas a outra parte do pagamento não foi lançada: {pendencia}. Confira a venda no PDV.",
+                "/admin/venda-avulsa");
+            await db.SaveChangesAsync();
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Aviso da pendência da venda {VendaId} (Pix {TxId}) não saiu.", venda.Id, pix.TxId);
         }
     }
 

@@ -181,7 +181,7 @@ public class VendaAvulsaService : IVendaAvulsaService
     private async Task<VendaAvulsaDto> GravarAsync(
         VendaAvulsaRequest request, Guid adminId, string adminName, List<Product> products, List<ProductVariant> variants)
     {
-        // ── 2. Decrementar estoque no PostgreSQL (única transação relacional) ────
+        // ── 2. Itens e valores (sem gravar nada) ─────────────────────────────────
         var vendaItems = new List<VendaAvulsaItem>();
         var total      = 0;
 
@@ -197,28 +197,6 @@ public class VendaAvulsaService : IVendaAvulsaService
                 // Preço específico da variante sobrepõe o produto pai
                 effectivePrice = PrecoDoItem(product, variant);
                 variantLabel = variant.Label;
-
-                if (!request.SkipStockDecrement)
-                {
-                    var updated = await _db.ProductVariants
-                        .Where(v => v.Id == variant.Id && v.StockQuantity >= reqItem.Quantity)
-                        .ExecuteUpdateAsync(s => s.SetProperty(v => v.StockQuantity, v => v.StockQuantity - reqItem.Quantity));
-                    if (updated == 0)
-                        throw new InvalidOperationException($"Estoque insuficiente para '{product.Name} — {variant.Label}' (venda simultânea detectada).");
-                }
-            }
-            else
-            {
-                if (!request.SkipStockDecrement)
-                {
-                    // Decremento atômico via ExecuteUpdateAsync — evita race condition em vendas simultâneas
-                    var updated = await _db.Products
-                        .Where(p => p.Id == product.Id && p.StockQuantity >= reqItem.Quantity)
-                        .ExecuteUpdateAsync(s => s.SetProperty(
-                            p => p.StockQuantity, p => p.StockQuantity - reqItem.Quantity));
-                    if (updated == 0)
-                        throw new InvalidOperationException($"Estoque insuficiente para '{product.Name}' (venda simultânea detectada).");
-                }
             }
 
             // Pedido do site: vale o preço congelado na hora do pedido (o que o cliente viu e pagou)
@@ -242,6 +220,8 @@ public class VendaAvulsaService : IVendaAvulsaService
             });
         }
 
+        // Desconto e divisão validados ANTES de mexer no estoque: antes o segundo pagamento inválido
+        // estourava depois do decremento e o estoque ficava baixado sem venda.
         var totais                = CalcularTotais(total, request);
         var discountInCents       = totais.DescontoEmCentavos;
         var discountPercentStored = totais.DescontoPercentualGravado;
@@ -249,6 +229,49 @@ public class VendaAvulsaService : IVendaAvulsaService
         var secondPm              = totais.SegundaForma;
         var secondAmt             = totais.SegundoValorEmCentavos;
         var primaryAmt            = totais.PrimeiroValorEmCentavos;
+
+        // ── 2b. Decrementar estoque no PostgreSQL ────────────────────────────────
+        // Cada baixa é um UPDATE já gravado; se uma falhar ou a venda não entrar no Mongo, as
+        // anteriores voltam (senão a nova tentativa — a tela do Pix tenta de novo — baixaria duas vezes).
+        var baixados = new List<VendaAvulsaItemRequest>();
+        if (!request.SkipStockDecrement)
+        {
+            try
+            {
+                foreach (var reqItem in request.Items)
+                {
+                    var product = products.First(p => p.Id == reqItem.ProductId);
+                    int updated;
+                    if (product.HasVariants && reqItem.VariantId.HasValue)
+                    {
+                        updated = await _db.ProductVariants
+                            .Where(v => v.Id == reqItem.VariantId && v.StockQuantity >= reqItem.Quantity)
+                            .ExecuteUpdateAsync(s => s.SetProperty(v => v.StockQuantity, v => v.StockQuantity - reqItem.Quantity));
+                        if (updated == 0)
+                        {
+                            var label = variants.First(v => v.Id == reqItem.VariantId).Label;
+                            throw new InvalidOperationException($"Estoque insuficiente para '{product.Name} — {label}' (venda simultânea detectada).");
+                        }
+                    }
+                    else
+                    {
+                        // Decremento atômico via ExecuteUpdateAsync — evita race condition em vendas simultâneas
+                        updated = await _db.Products
+                            .Where(p => p.Id == product.Id && p.StockQuantity >= reqItem.Quantity)
+                            .ExecuteUpdateAsync(s => s.SetProperty(
+                                p => p.StockQuantity, p => p.StockQuantity - reqItem.Quantity));
+                        if (updated == 0)
+                            throw new InvalidOperationException($"Estoque insuficiente para '{product.Name}' (venda simultânea detectada).");
+                    }
+                    baixados.Add(reqItem);
+                }
+            }
+            catch
+            {
+                await DevolverEstoqueAsync(baixados, products);
+                throw;
+            }
+        }
 
         // ── 3. Persistir evento de caixa no MongoDB ──────────────────────────────
         // Resolve nome do cliente: prioriza nome explícito, depois busca no banco pelo userId
@@ -281,7 +304,15 @@ public class VendaAvulsaService : IVendaAvulsaService
             ProductIsPreVenda          = request.ProductIsPreVenda,
         };
 
-        await _collection.InsertOneAsync(venda);
+        try
+        {
+            await _collection.InsertOneAsync(venda);
+        }
+        catch
+        {
+            await DevolverEstoqueAsync(baixados, products);
+            throw;
+        }
 
         var paymentSummary = secondPm != null
             ? $"{request.PaymentMethod} + {secondPm} ({Common.Dinheiro.Brl(secondAmt / 100m)})"
@@ -535,6 +566,29 @@ public class VendaAvulsaService : IVendaAvulsaService
     /// ela gerou e tira o valor do faturamento. A venda não é apagada — fica marcada com
     /// motivo e autor, e continua aparecendo no extrato como estornada.
     /// </summary>
+    /// <summary>Desfaz as baixas de estoque de uma venda que não chegou a ser gravada.</summary>
+    private async Task DevolverEstoqueAsync(List<VendaAvulsaItemRequest> baixados, List<Product> products)
+    {
+        foreach (var item in baixados)
+        {
+            try
+            {
+                var product = products.First(p => p.Id == item.ProductId);
+                if (product.HasVariants && item.VariantId.HasValue)
+                    await _db.ProductVariants.Where(v => v.Id == item.VariantId)
+                        .ExecuteUpdateAsync(s => s.SetProperty(v => v.StockQuantity, v => v.StockQuantity + item.Quantity));
+                else
+                    await _db.Products.Where(p => p.Id == item.ProductId)
+                        .ExecuteUpdateAsync(s => s.SetProperty(p => p.StockQuantity, p => p.StockQuantity + item.Quantity));
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Venda não gravada e o estoque de {ProductId} (+{Qtd}) não voltou — conferir à mão.",
+                    item.ProductId, item.Quantity);
+            }
+        }
+    }
+
     public async Task<VendaAvulsaDto?> BuscarVendaDoPixAsync(string txId)
     {
         // Estornada depois também conta: a venda do Pix existiu, não pode nascer outra.

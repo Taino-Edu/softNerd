@@ -113,6 +113,7 @@ export default function PdvVenda({
   const pixTxId = useRef<string | null>(null)
   const pixVenda = useRef<VendaAvulsaDto | null>(null)
   const [cancelandoPix, setCancelandoPix] = useState(false)
+  const [vendaComPendencia, setVendaComPendencia] = useState(false)
 
   // Pagamento dividido (segundo método)
   const [splitEnabled, setSplit] = useRascunho('pdv:divide', false)
@@ -292,6 +293,7 @@ export default function PdvVenda({
     if (cobrarComQr && !semQr) {
       pixTxId.current = null
       pixVenda.current = null
+      setVendaComPendencia(false)
       setPixPendente({
         crediario,
         pedido: {
@@ -352,7 +354,8 @@ export default function PdvVenda({
       if (data.venda) {
         limparRascunhos('pdv:')
         onComplete(data.venda)
-        toast.success('O Pix tinha acabado de cair — venda registrada!')
+        if (data.erro) toast.error(data.erro, { duration: 10000 })
+        else toast.success('O Pix tinha acabado de cair — venda registrada!')
       } else if (data.status === 'CONCLUIDA') {
         toast.error(data.erro ?? 'O Pix foi pago e a venda ainda está entrando. Confira em Vendas antes de registrar de novo.')
       } else {
@@ -1079,6 +1082,8 @@ export default function PdvVenda({
         verificar={async txid => {
           const { data } = await vendaAvulsaApi.statusPix(txid)
           if (data.venda) pixVenda.current = data.venda
+          // Venda entrou mas a outra parte do pagamento falhou: o botão da janela vira "Ver a venda".
+          if (data.venda && data.erro) setVendaComPendencia(true)
           // Pago mas a venda ainda entrando (robô no meio): segue conferindo.
           const status = data.venda ? 'CONCLUIDA' : data.status === 'CONCLUIDA' ? 'REGISTRANDO' : data.status
           return { data: { status, erro: data.erro } }
@@ -1088,7 +1093,11 @@ export default function PdvVenda({
         dica={pixPendente.pedido.secondPaymentMethod
           ? `Este QR cobra só a parte do Pix. Receba o resto (${rotuloCurtoPagamento(pixPendente.pedido.paymentMethod === 'Pix' ? pixPendente.pedido.secondPaymentMethod : pixPendente.pedido.paymentMethod)}) no balcão. A venda entra quando o Pix cair.`
           : 'O cliente escaneia o QR ou cola o código no app do banco. A venda entra quando o Pix cair.'}
-        alternativa={{
+        alternativa={vendaComPendencia ? {
+          // A venda já existe: registrar de novo duplicaria. Fecha e mostra o recibo dela.
+          rotulo: 'Ver a venda registrada',
+          acao: () => { void fecharPix() },
+        } : {
           rotulo: 'Registrar a venda sem QR',
           acao: () => {
             const crediario = pixPendente.crediario
