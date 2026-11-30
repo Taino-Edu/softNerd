@@ -224,8 +224,8 @@ public class PdvPixService(
         db.PixCobrancas.Add(pix);
         await db.SaveChangesAsync();
 
-        logger.LogInformation("Pix do PDV {TxId} gerado por {Vendedor}: R$ {Valor:F2} de uma venda de R$ {Total:F2}.",
-            pix.TxId, vendedor, valor / 100m, totais.TotalEmCentavos / 100m);
+        // Só o txid (gerado aqui, não pelo corpo da requisição): valor e vendedor ficam gravados na cobrança.
+        logger.LogInformation("Pix do PDV {TxId} gerado.", pix.TxId);
         return Dto(pix);
     }
 
@@ -257,7 +257,8 @@ public class PdvPixService(
         var pix = await BuscarAsync(txId);
         var cfg = await db.IntegrationConfigs.FirstOrDefaultAsync(c => c.Source == "inter")
             ?? throw new PdvPixException("Integração com o Inter não configurada.", 400);
-        var removida = await inter.RemoverCobrancaAsync(cfg, txId);
+        // txid da cobrança no banco, não o da URL (o Inter loga o que recebe)
+        var removida = await inter.RemoverCobrancaAsync(cfg, pix.TxId);
 
         // Vencida não é mais pagável: encerra aqui mesmo se o Inter não responder. No prazo, não —
         // encerrar só aqui deixaria o QR aceitando um pagamento que ninguém espera.
