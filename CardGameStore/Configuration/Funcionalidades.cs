@@ -60,9 +60,20 @@ public static class Funcionalidades
     public const string AvisoInscricaoLoja = "aviso-inscricao-loja";
     public const string ComandaPelaConta = "comanda-pela-conta";
     public const string CadastroCartaTelas = "cadastro-carta-telas";
+    public const string PdvPixQr = "pdv-pix-qr";
 
     public static readonly IReadOnlyList<Funcionalidade> Catalogo =
     [
+
+        new(PdvPixQr,
+            Nome:       "PDV: QR Code do Pix na hora de cobrar",
+            OQueMuda:   "No PDV, venda no Pix (inteira ou numa parte do pagamento dividido) abre o QR Code do Inter com o valor certo, já com o " +
+                        "desconto. A venda só entra quando o Pix cai — a tela confirma sozinha. Se a tela fechar antes, o robô do Pix registra " +
+                        "a venda quando o pagamento chegar. Fechar o QR sem receber cancela a cobrança no banco.",
+            SeDesligar: "Volta como era: \"Confirmar venda\" no Pix registra a venda na hora, sem QR (o cliente paga na chave da loja).",
+            Padrao:     true,
+            Desde:      "v1.103.0",
+            RevisarEm:  new DateOnly(2027, 2, 1)),
 
         new(CadastroCartaTelas,
             Nome:       "Mercado de Cartas: cadastro da carta em telas próprias",

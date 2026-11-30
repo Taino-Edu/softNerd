@@ -2,10 +2,10 @@
 
 import { useEffect, useState, useMemo, useCallback, useRef, type ReactNode } from 'react'
 import { productApi, categoryApi, vendaAvulsaApi, userApi, crediarioApi, PAYMENT_METHODS, PAYMENT_NEEDS_USER } from '@/lib/api'
-import type { CrediariosDto, Product, ProductCategory, ProductVariant, VendaAvulsaDto, UserSummary } from '@/lib/api'
+import type { CrediariosDto, Product, ProductCategory, ProductVariant, VendaAvulsaDto, VendaAvulsaPedido, UserSummary } from '@/lib/api'
 import { useThrottle } from '@/lib/hooks'
 import toast from 'react-hot-toast'
-import { ShoppingBag, Plus, Minus, User, CheckCircle, Loader2, PackageOpen, Banknote, CreditCard, Tag, AlertCircle, X, ArrowRight, ChevronLeft } from 'lucide-react'
+import { ShoppingBag, Plus, Minus, User, CheckCircle, Loader2, PackageOpen, Banknote, CreditCard, Tag, AlertCircle, X, ArrowRight, ChevronLeft, QrCode } from 'lucide-react'
 import clsx from 'clsx'
 import VariantPicker from '@/components/admin/VariantPicker'
 import ConferenciaButton from '@/components/admin/ConferenciaButton'
@@ -19,9 +19,13 @@ import { rotuloCurtoPagamento } from '@/lib/pagamentos'
 import PdvProdutos, { CabecalhoPdv, RODAPE_PDV, categoriasDoCatalogo, precoProdutoPdv, type ItemCarrinhoPdv as CartItem } from './PdvProdutos'
 import { Switch } from '@/components/ui/Switch'
 import { useMarcarRodapeFixo } from '@/lib/rodapeFixo'
+import { useFuncionalidade } from '@/lib/useFuncionalidade'
+import { CobrancaPixModal } from '@/components/admin/CobrancaPixModal'
 
 // Rascunho da venda em andamento: o carrinho guarda só ids e quantidades (o preço e o
 // estoque vêm sempre da lista de produtos de agora, nunca de um valor velho guardado).
+type ContaCrediarioEscolhida = { existenteId?: string; novaConta?: boolean; vencimento?: string }
+
 interface CartRascunho { productId: string; variantId?: string; variantLabel?: string; quantity: number; cartKey: string }
 
 function carrinhoDoRascunho(products: Product[]): CartItem[] {
@@ -102,6 +106,13 @@ export default function PdvVenda({
   const [submitting, setSubmitting] = useState(false)
   // Contas de crediário abertas do cliente — quando tem alguma, o caixa escolhe onde lançar.
   const [contasCrediario, setContasCrediario] = useState<CrediariosDto[] | null>(null)
+
+  // Chave "pdv-pix-qr": venda com Pix abre o QR; a venda só é gravada quando o Pix cai.
+  const pixQr = useFuncionalidade('pdv-pix-qr')
+  const [pixPendente, setPixPendente] = useState<{ pedido: VendaAvulsaPedido; crediario?: ContaCrediarioEscolhida } | null>(null)
+  const pixTxId = useRef<string | null>(null)
+  const pixVenda = useRef<VendaAvulsaDto | null>(null)
+  const [cancelandoPix, setCancelandoPix] = useState(false)
 
   // Pagamento dividido (segundo método)
   const [splitEnabled, setSplit] = useRascunho('pdv:divide', false)
@@ -272,8 +283,33 @@ export default function PdvVenda({
     return matchCat && matchSearch
   })
 
-  /** Registra a venda. crediario: conta escolhida quando o cliente já tem uma aberta. */
-  const registrarVenda = useCallback(async (crediario?: { existenteId?: string; novaConta?: boolean; vencimento?: string }) => {
+  const temPix = payment === 'Pix' || (splitEnabled && secondPayment === 'Pix')
+  const cobrarComQr = pixQr === true && temPix
+
+  /** Registra a venda. crediario: conta escolhida quando o cliente já tem uma aberta.
+   *  Com Pix (chave "pdv-pix-qr"), abre o QR em vez de gravar — semQr força o jeito antigo. */
+  const registrarVenda = useCallback(async (crediario?: ContaCrediarioEscolhida, semQr = false) => {
+    if (cobrarComQr && !semQr) {
+      pixTxId.current = null
+      pixVenda.current = null
+      setPixPendente({
+        crediario,
+        pedido: {
+          clientName: clientName.trim() || null,
+          paymentMethod: payment,
+          items: cart.map(i => ({ productId: i.product.id, quantity: i.quantity, variantId: i.variantId })),
+          discountPercent: discountMode === 'percent' ? discountPct : 0,
+          discountInCents: discountMode === 'cents' ? discountCents : undefined,
+          userId: selectedUserId ?? undefined,
+          secondPaymentMethod: splitEnabled ? secondPayment : null,
+          secondPaymentAmountInCents: splitEnabled ? secondAmountCents : 0,
+          crediarioExistenteId: crediario?.existenteId,
+          abrirNovoCrediario: crediario?.novaConta,
+          crediarioVencimento: crediario?.vencimento,
+        },
+      })
+      return
+    }
     setSubmitting(true)
     try {
       const { data } = await vendaAvulsaApi.register(
@@ -296,7 +332,38 @@ export default function PdvVenda({
       const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message
       toast.error(msg || 'Erro ao registrar venda.')
     } finally { setSubmitting(false) }
-  }, [cart, clientName, payment, discountMode, discountPct, discountCents, selectedUserId, onComplete, splitEnabled, secondPayment, secondAmountCents])
+  }, [cart, clientName, payment, discountMode, discountPct, discountCents, selectedUserId, onComplete, splitEnabled, secondPayment, secondAmountCents, cobrarComQr])
+
+  /** Fechou o QR: se o Pix já caiu, a venda vale; senão a cobrança é derrubada no banco. */
+  const fecharPix = useCallback(async () => {
+    const venda = pixVenda.current
+    const txId = pixTxId.current
+    if (venda) {
+      setPixPendente(null)
+      limparRascunhos('pdv:')
+      onComplete(venda)
+      return
+    }
+    if (!txId) { setPixPendente(null); return }
+    setCancelandoPix(true)
+    try {
+      const { data } = await vendaAvulsaApi.cancelarPix(txId)
+      setPixPendente(null)
+      if (data.venda) {
+        limparRascunhos('pdv:')
+        onComplete(data.venda)
+        toast.success('O Pix tinha acabado de cair — venda registrada!')
+      } else if (data.status === 'CONCLUIDA') {
+        toast.error(data.erro ?? 'O Pix foi pago e a venda ainda está entrando. Confira em Vendas antes de registrar de novo.')
+      } else {
+        toast('Cobrança Pix cancelada. A venda continua aberta aqui.')
+      }
+    } catch (err: unknown) {
+      // Não fecha: o QR segue valendo no banco e o cliente ainda conseguiria pagar.
+      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message
+      toast.error(msg || 'Não deu pra cancelar o Pix agora. Tente de novo.')
+    } finally { setCancelandoPix(false) }
+  }, [onComplete])
 
   const submitRaw = useCallback(async () => {
     if (cart.length === 0) { toast.error('Adicione pelo menos um produto.'); return }
@@ -969,7 +1036,9 @@ export default function PdvVenda({
               >
                 {submitting
                   ? <><Loader2 className="w-4 h-4 animate-spin" /> Registrando...</>
-                  : <><CheckCircle className="w-4 h-4" /> Confirmar venda · {rotuloCurtoPagamento(payment)}</>
+                  : cobrarComQr
+                    ? <><QrCode className="w-4 h-4" /> Cobrar no Pix · {brl(total / 100)}</>
+                    : <><CheckCircle className="w-4 h-4" /> Confirmar venda · {rotuloCurtoPagamento(payment)}</>
                 }
               </button>
             </>
@@ -995,6 +1064,39 @@ export default function PdvVenda({
         onEscolher={async id => { setContasCrediario(null); await registrarVenda({ existenteId: id }) }}
         onNova={async venc => { setContasCrediario(null); await registrarVenda({ novaConta: true, vencimento: venc }) }}
         onCancel={()       => setContasCrediario(null)}
+      />
+    )}
+
+    {/* QR do Pix (chave "pdv-pix-qr"): a venda entra quando o Pix cai */}
+    {pixPendente && (
+      <CobrancaPixModal
+        clienteNome={pixPendente.pedido.clientName || selectedUser?.name || 'Venda no balcão'}
+        gerar={async () => {
+          const r = await vendaAvulsaApi.gerarPix(pixPendente.pedido)
+          pixTxId.current = r.data.txId
+          return r
+        }}
+        verificar={async txid => {
+          const { data } = await vendaAvulsaApi.statusPix(txid)
+          if (data.venda) pixVenda.current = data.venda
+          // Pago mas a venda ainda entrando (robô no meio): segue conferindo.
+          const status = data.venda ? 'CONCLUIDA' : data.status === 'CONCLUIDA' ? 'REGISTRANDO' : data.status
+          return { data: { status, erro: data.erro } }
+        }}
+        onSuccess={() => { /* fecharPix (chamado logo depois) entrega a venda */ }}
+        onClose={() => { if (!cancelandoPix) void fecharPix() }}
+        dica={pixPendente.pedido.secondPaymentMethod
+          ? `Este QR cobra só a parte do Pix. Receba o resto (${rotuloCurtoPagamento(pixPendente.pedido.paymentMethod === 'Pix' ? pixPendente.pedido.secondPaymentMethod : pixPendente.pedido.paymentMethod)}) no balcão. A venda entra quando o Pix cair.`
+          : 'O cliente escaneia o QR ou cola o código no app do banco. A venda entra quando o Pix cair.'}
+        alternativa={{
+          rotulo: 'Registrar a venda sem QR',
+          acao: () => {
+            const crediario = pixPendente.crediario
+            pixTxId.current = null
+            setPixPendente(null)
+            void registrarVenda(crediario, true)
+          },
+        }}
       />
     )}
 

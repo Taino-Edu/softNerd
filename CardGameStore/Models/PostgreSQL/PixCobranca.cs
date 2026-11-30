@@ -45,10 +45,20 @@ public class PixCobranca
     [ForeignKey(nameof(ComandaId))]
     public Comanda? Comanda { get; set; }
 
-    /// <summary>Preenchido quando Origem = VendaAvulsa (id do documento MongoDB — sem FK relacional).</summary>
+    /// <summary>
+    /// Preenchido quando Origem = VendaAvulsa (id do documento MongoDB — sem FK relacional).
+    /// Pix do PDV: fica null até o Pix cair; "registrando:&lt;txid&gt;" enquanto a venda é gravada.
+    /// </summary>
     [MaxLength(50)]
     [Column("venda_avulsa_id")]
     public string? VendaAvulsaId { get; set; }
+
+    /// <summary>
+    /// Pix do PDV (chave "pdv-pix-qr"): a venda que o caixa montou, em JSON, gravada junto com o QR.
+    /// A venda só é registrada quando o Pix cai — pela tela ou pelo robô, se a tela fechou antes.
+    /// </summary>
+    [Column("venda_avulsa_pedido", TypeName = "text")]
+    public string? VendaAvulsaPedidoJson { get; set; }
 
     /// <summary>Preenchido quando Origem = Campeonato (taxa de inscrição do participante).</summary>
     [Column("championship_participant_id")]

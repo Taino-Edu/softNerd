@@ -13,6 +13,7 @@
 
 using CardGameStore.DTOs;
 using CardGameStore.Models.MongoDB;
+using CardGameStore.Services.Implementations;
 using CardGameStore.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -28,12 +29,54 @@ public class VendaAvulsaController : ControllerBase
     private readonly IVendaAvulsaService _service;
 
     private readonly IAuditService _audit;
+    private readonly PdvPixService? _pix;
 
-    public VendaAvulsaController(IVendaAvulsaService service, IAuditService audit)
+    public VendaAvulsaController(IVendaAvulsaService service, IAuditService audit, PdvPixService? pix = null)
     {
         _service = service;
         _audit   = audit;
+        _pix     = pix;
     }
+
+    // ── QR Code do Pix no PDV (chave "pdv-pix-qr") ───────────────────────────
+    // A venda só é gravada quando o Pix cai (ver Services/Implementations/PdvPixService.cs).
+
+    /// <summary>Gera o QR do Pix da venda montada no caixa. Não grava a venda ainda.</summary>
+    [HttpPost("pix")]
+    [ProducesResponseType(typeof(PdvPixCobrancaDto), 200)]
+    public async Task<IActionResult> GerarPix([FromBody] VendaAvulsaRequest request)
+    {
+        if (!ModelState.IsValid)
+            return BadRequest(ModelState);
+        if (!request.IsPaymentMethodValid())
+            return BadRequest(new { Message = $"Forma de pagamento inválida. Use: {string.Join(", ", PaymentMethod.All)}" });
+
+        return await Pix(() => _pix!.GerarAsync(request, GetUserId(), NomeDoAdmin()));
+    }
+
+    /// <summary>Pix do PDV pagou? Se sim, devolve a venda que entrou.</summary>
+    [HttpGet("pix/{txid}/status")]
+    [ProducesResponseType(typeof(PdvPixStatusDto), 200)]
+    public Task<IActionResult> StatusPix(string txid) =>
+        Pix(() => _pix!.StatusAsync(txid, GetUserId()));
+
+    /// <summary>Caixa fechou o QR sem receber: derruba a cobrança (se não foi paga nesse meio-tempo).</summary>
+    [HttpPost("pix/{txid}/cancelar")]
+    [ProducesResponseType(typeof(PdvPixStatusDto), 200)]
+    public Task<IActionResult> CancelarPix(string txid) =>
+        Pix(() => _pix!.CancelarAsync(txid, GetUserId()));
+
+    private async Task<IActionResult> Pix<T>(Func<Task<T>> acao)
+    {
+        try { return Ok(await acao()); }
+        catch (PdvPixException ex) { return StatusCode(ex.StatusCode, new { Message = ex.Message }); }
+        catch (InvalidOperationException ex) { return BadRequest(new { Message = ex.Message }); }
+    }
+
+    private string NomeDoAdmin() =>
+        User.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value
+        ?? User.FindFirst("name")?.Value
+        ?? "Admin";
 
     /// <summary>
     /// Registra uma venda avulsa no balcão.

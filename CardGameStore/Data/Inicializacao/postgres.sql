@@ -155,6 +155,8 @@ ALTER TABLE product_reservations ADD COLUMN IF NOT EXISTS venda_avulsa_id VARCHA
 ALTER TABLE pix_cobrancas ADD COLUMN IF NOT EXISTS reservation_item_ids TEXT NULL;
 -- QR Pix da comanda com desconto (v1.82.3): o desconto autorizado fica gravado na cobrança
 ALTER TABLE pix_cobrancas ADD COLUMN IF NOT EXISTS desconto_em_centavos INTEGER NULL;
+-- QR Pix no PDV (v1.103.0): a venda montada no caixa, registrada só quando o Pix cai
+ALTER TABLE pix_cobrancas ADD COLUMN IF NOT EXISTS venda_avulsa_pedido TEXT NULL;
 
 -- Registro de migrações únicas de dados (protege updates não-idempotentes)
 CREATE TABLE IF NOT EXISTS app_migrations (
