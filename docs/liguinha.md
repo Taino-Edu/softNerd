@@ -20,7 +20,7 @@ colocação final; a liguinha só acrescenta **rodadas e partidas** no meio do c
             JÁ EXISTE                                   NOVO                          JÁ EXISTE
 ┌───────────────────────────────┐   ┌──────────────────────────────────┐   ┌───────────────────────────┐
 │ Championship                  │   │ TorneioService                   │   │ Liga Mensal               │
-│  inscrição (/register)        │──▶│  rodadas · partidas · resultados │──▶│  Placement → 10/7/5/3/1   │
+│  inscrição (/register)        │──▶│  rodadas · partidas · resultados │──▶│  Placement → 11/8/6/4/1   │
 │  admin-register, pré-inscrição│   │  Suico (motor puro, testado)     │   │  + lançamento manual      │
 │  Pix da inscrição, cobrança   │   │  TorneioHub (tempo real)         │   │                           │
 │  lista de espera              │   └───────┬──────────────┬───────────┘   └─────────────┬─────────────┘
