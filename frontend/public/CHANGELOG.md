@@ -1,5 +1,13 @@
 # Changelog — Santuário Nerd
 
+## [v1.105.0] — 2026-12-01
+
+### Restrições CHECK e conferência de integridade no PostgreSQL (PIM IV, etapa 7)
+- **Novo (banco):** 11 restrições CHECK para valores não negativos, quantidade de item e status de comanda, crediário, campeonato e rodada; valem para gravações novas e não relêem linhas antigas (`NOT VALID`)
+- **Novo (banco):** procedure `pr_conferir_integridade` conta referências órfãs e linhas antigas fora das regras, sem alterar dados de negócio
+- **Novo (API):** `POST /api/relatorios/banco/conferencia-integridade`, só do dono
+- Volta: `scripts/reverter-procedures-triggers.sql`
+
 ## [v1.104.1] — 2026-12-01
 
 ### Segurança: ativar conta pelo CPF
