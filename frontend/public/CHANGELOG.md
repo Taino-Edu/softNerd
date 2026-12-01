@@ -1,5 +1,13 @@
 # Changelog — Santuário Nerd
 
+## [v1.105.5] — 2026-12-01
+
+### PDV: "Já pagou por outro Pix" volta a finalizar a venda sem QR
+O Taino lembrou que às vezes o cliente não paga pelo QR: já fez o Pix na chave da loja ou por outro QR. Antes da v1.103.0, a venda no Pix era só confirmar. Com o QR, essa saída só aparecia quando o QR dava erro.
+- **Na tela de pagamento**, com Pix escolhido, aparece o botão **"Já pagou por outro Pix · finalizar sem QR"** embaixo de "Cobrar no Pix". Ele registra a venda na hora, como era antes.
+- **Com o QR já aberto**, o mesmo botão aparece embaixo do código. Ele cancela a cobrança no Inter antes de registrar, para o cliente não pagar duas vezes. Se o Pix do QR tinha acabado de cair, vale a venda dele e nada é registrado em dobro.
+- Vale também para o pagamento dividido (só a parte do Pix) e para Pix com crediário.
+
 ## [v1.105.4] - 2026-12-01
 
 ### Segurança: headers de proteção nas páginas do site
