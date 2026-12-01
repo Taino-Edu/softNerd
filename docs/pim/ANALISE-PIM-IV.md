@@ -1,5 +1,8 @@
 # PIM IV × softNerd (Santuário Nerd) — o que já atende e o que falta
 
+> **DESATUALIZADA desde 09/11/2026.** Para escrever o trabalho, use [GUIA-ESCRITA-PIM-IV.md](GUIA-ESCRITA-PIM-IV.md).
+> Aqui ficam só o histórico e as decisões técnicas de 23/10.
+
 > Análise de 23/10/2026 contra o `manual-pim-iv.md` (extraído de `Manual_PIM_IV_ADS_v2.docx`, nesta pasta),
 > revisada em 07/11/2026 e **de novo em 11/11/2026** (ver "O que mudou" logo abaixo; o resumo e as etapas
 > 5, 6 e 7 já estão corrigidos).
