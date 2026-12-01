@@ -343,7 +343,9 @@ export default function RelatoriosPage() {
   const handleClientesPDF = useCallback(async () => {
     setPdfLoading('clientes')
     try {
-      const { data } = await analyticsApi.clientes()
+      // incluirPdv: sem ele o gasto era só de comanda — compra no balcão, pedido do site
+      // e pré-venda ficavam de fora (mas entravam na "última visita", e a conta não batia)
+      const { data } = await analyticsApi.clientes({ incluirPdv: true })
       await gerarRelatorioClientes(data)
     } catch { toast.error('Erro ao gerar PDF de clientes') }
     finally { setPdfLoading(null) }

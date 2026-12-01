@@ -104,7 +104,9 @@ export async function gerarRelatorioClientes(clientes: ClienteInsightDto[]) {
   const ativos     = clientes.filter(c => !c.inativo30)
   const inativos   = clientes.filter(c => c.inativo30)
   const comPontos  = clientes.filter(c => c.pontos > 0)
-  const totalGasto = clientes.reduce((s, c) => s + c.gastoTotal, 0)
+  const soma = (f: (c: ClienteInsightDto) => number) => clientes.reduce((s, c) => s + (f(c) ?? 0), 0)
+  const totalGasto = soma(c => c.gastoTotal)
+  const valorOuTraco = (v: number) => (v > 0 ? fmt(v) : '—')
 
   let y = pageHeader(doc, 'Relatório de Clientes', `${clientes.length} clientes cadastrados`)
 
@@ -114,20 +116,40 @@ export async function gerarRelatorioClientes(clientes: ClienteInsightDto[]) {
     { label: 'Ativos (30 dias)',      value: String(ativos.length),   color: GREEN },
     { label: 'Inativos (30+ dias)',   value: String(inativos.length), color: inativos.length > 0 ? RED : GREEN },
     { label: 'Com Pontos',            value: String(comPontos.length), color: ACCENT },
-    { label: 'Gasto Total (período)', value: fmt(totalGasto),          color: BLACK },
+    { label: 'Gasto Total (desde o início)', value: fmt(totalGasto),  color: BLACK },
   ])
+
+  // De onde veio o gasto — as 4 somam o Gasto Total
+  y = kpiRow(doc, y, [
+    { label: 'Comandas',            value: fmt(soma(c => c.gastoComandas)) },
+    { label: 'Balcão (PDV)',        value: fmt(soma(c => c.gastoBalcao)) },
+    { label: 'Pedidos do Site',     value: fmt(soma(c => c.gastoSite)) },
+    { label: 'Pré-venda (Site)',    value: fmt(soma(c => c.gastoPreVenda)) },
+  ])
+
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(...GRAY)
+  const nota = doc.splitTextToSize(
+    'Soma comandas fechadas, vendas de balcão com o cliente escolhido, pedidos do site e pré-venda já pagos. ' +
+    'Estornos não entram. Venda de balcão sem cliente escolhido não tem a quem somar.',
+    297 - ML - MR,
+  )
+  doc.text(nota, ML, y)
+  y += nota.length * 3.5 + 3
 
   y = sectionTitle(doc, y, 'Lista de clientes')
 
-  const PW_L = 297
   ;(doc as any).autoTable({
     startY: y,
-    head: [['Cliente', 'WhatsApp', 'Visitas', 'Última Visita', 'Gasto Total', 'Ticket Médio', 'Pontos', 'Vence em', 'Status']],
+    head: [['Cliente', 'WhatsApp', 'Compras', 'Última Compra', 'Comandas', 'Balcão', 'Site', 'Pré-venda', 'Gasto Total', 'Ticket Médio', 'Pontos', 'Vence em', 'Status']],
     body: clientes.map(c => [
       c.nome,
       c.whatsApp ?? '—',
       String(c.numVisitas),
       fmtDate(c.ultimaVisita),
+      valorOuTraco(c.gastoComandas),
+      valorOuTraco(c.gastoBalcao),
+      valorOuTraco(c.gastoSite),
+      valorOuTraco(c.gastoPreVenda),
       fmt(c.gastoTotal),
       fmt(c.ticketMedio),
       c.pontos > 0 ? String(c.pontos) : '—',
@@ -141,23 +163,28 @@ export async function gerarRelatorioClientes(clientes: ClienteInsightDto[]) {
     styles:      { fontSize: 7.5, cellPadding: 2.5, textColor: BLACK },
     headStyles:  { fillColor: ACCENT, textColor: WHITE, fontStyle: 'bold', fontSize: 7.5 },
     alternateRowStyles: { fillColor: BGROW },
+    // Largura útil do A4 deitado: 297 - 14 - 14 = 269 mm (aqui somam 263)
     columnStyles: {
-      0: { cellWidth: 48 },
-      1: { cellWidth: 26 },
-      2: { cellWidth: 16, halign: 'center' },
-      3: { cellWidth: 24, halign: 'center' },
-      4: { cellWidth: 26, halign: 'right' },
-      5: { cellWidth: 26, halign: 'right' },
-      6: { cellWidth: 18, halign: 'center' },
-      7: { cellWidth: 18, halign: 'center' },
-      8: { cellWidth: 20, halign: 'center' },
+      0:  { cellWidth: 38 },
+      1:  { cellWidth: 24 },
+      2:  { cellWidth: 18, halign: 'center' },
+      3:  { cellWidth: 20, halign: 'center' },
+      4:  { cellWidth: 20, halign: 'right' },
+      5:  { cellWidth: 20, halign: 'right' },
+      6:  { cellWidth: 18, halign: 'right' },
+      7:  { cellWidth: 19, halign: 'right' },
+      8:  { cellWidth: 22, halign: 'right', fontStyle: 'bold' },
+      9:  { cellWidth: 20, halign: 'right' },
+      10: { cellWidth: 14, halign: 'center' },
+      11: { cellWidth: 14, halign: 'center' },
+      12: { cellWidth: 16, halign: 'center' },
     },
     didParseCell(data: any) {
-      if (data.column.index === 8 && data.section === 'body') {
+      if (data.column.index === 12 && data.section === 'body') {
         data.cell.styles.textColor = data.cell.raw === 'Inativo' ? RED : GREEN
         data.cell.styles.fontStyle = 'bold'
       }
-      if (data.column.index === 7 && data.section === 'body' && data.cell.raw === 'Vencido') {
+      if (data.column.index === 11 && data.section === 'body' && data.cell.raw === 'Vencido') {
         data.cell.styles.textColor = RED
       }
     },

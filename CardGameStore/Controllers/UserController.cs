@@ -318,7 +318,12 @@ public class UserController : ControllerBase
             .ToListAsync();
 
         // Vendas avulsas (apenas as que têm UserId — vendas com cliente identificado a partir de agora)
-        var vendasAvulsas = await _vendaService.GetByUserAsync(id);
+        var vendasAvulsas = (await _vendaService.GetByUserAsync(id)).ToList();
+
+        var origemDe = vendasAvulsas.ToDictionary(
+            v => v.Id, v => VendaAvulsaService.OrigemDaVenda(v.Origem, v.ProductIsPreVenda));
+        decimal GastoEm(string origem) =>
+            vendasAvulsas.Where(v => origemDe[v.Id] == origem).Sum(v => v.TotalInReais);
 
         var totalGasto = totalGastoCmds + vendasAvulsas.Sum(v => v.TotalInReais);
 
@@ -331,6 +336,10 @@ public class UserController : ControllerBase
             UserName       = user.Name,
             TotalVisitas   = visitas.Total,
             TotalGasto     = totalGasto,
+            GastoComandas  = totalGastoCmds,
+            GastoBalcao    = GastoEm(VendaAvulsaService.OrigemBalcao),
+            GastoSite      = GastoEm(VendaAvulsaService.OrigemSite),
+            GastoPreVenda  = GastoEm(VendaAvulsaService.OrigemPreVenda),
             PrimeiraVisita = visitas.Primeira,
             UltimaVisita   = visitas.Ultima,
             TotalComandas  = totalComandas,
@@ -363,6 +372,7 @@ public class UserController : ControllerBase
                 TotalInReais = v.TotalInReais,
                 PaymentMethod = v.PaymentMethod,
                 SoldAt       = v.SoldAt,
+                Origem       = origemDe[v.Id],
                 DiscountInReais = v.DiscountInReais,
                 DescontoDoPix   = v.DiscountInReais > 0 && v.SoldByAdminName == PedidoVendaService.VendedorPixDoSite,
                 Items        = v.Items.Select(i => new VendaAvulsaItemHistoricoDto

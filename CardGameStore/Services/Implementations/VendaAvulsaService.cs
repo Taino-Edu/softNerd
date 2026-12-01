@@ -822,23 +822,68 @@ public class VendaAvulsaService : IVendaAvulsaService
                 v.PaymentMethod,
                 v.SecondPaymentMethod,
                 v.SecondPaymentAmountInCents,
+                v.Origem,
+                v.ProductIsPreVenda,
             })
             .ToListAsync();
 
+        return AgregarPorCliente(
+            vendas.Select(v => new LinhaVendaCliente(
+                v.UserId!.Value, v.SoldAt, v.TotalInCents,
+                v.PaymentMethod, v.SecondPaymentMethod, v.SecondPaymentAmountInCents,
+                v.Origem, v.ProductIsPreVenda)),
+            temFiltroForma ? formaPagamento : null);
+    }
+
+    /// <summary>O que a agregação por cliente precisa de cada venda (projeção do Mongo).</summary>
+    internal sealed record LinhaVendaCliente(
+        Guid UserId, DateTime SoldAt, int TotalInCents,
+        string? PaymentMethod, string? SecondPaymentMethod, int SecondPaymentAmountInCents,
+        string? Origem, bool ProductIsPreVenda);
+
+    /// <summary>
+    /// Soma as vendas de cada cliente e separa por origem — balcão (PDV), pedido do site
+    /// e pré-venda —, com a mesma regra do Financeiro (<c>Origem == "Reserva"</c> é site;
+    /// dentro dele, <c>ProductIsPreVenda</c> separa a pré-venda). Sem isso o relatório de
+    /// clientes não dava pra conferir de onde vinha o gasto de cada um.
+    /// </summary>
+    internal static IReadOnlyList<VendaAvulsaClienteAgregadoDto> AgregarPorCliente(
+        IEnumerable<LinhaVendaCliente> vendas, string? formaPagamento)
+    {
+        long Valor(LinhaVendaCliente v) => ValorNaForma(
+            v.PaymentMethod, v.SecondPaymentMethod, v.TotalInCents, v.SecondPaymentAmountInCents, formaPagamento);
+        long Soma(IEnumerable<LinhaVendaCliente> g, string origem) =>
+            g.Where(v => OrigemDaVenda(v.Origem, v.ProductIsPreVenda) == origem).Sum(Valor);
+
         return vendas
-            .GroupBy(v => v.UserId!.Value)
+            .GroupBy(v => v.UserId)
             .Select(g => new VendaAvulsaClienteAgregadoDto
             {
-                UserId       = g.Key,
-                Compras      = g.Count(),
-                GastoCents   = g.Sum(v => ValorNaForma(
-                    v.PaymentMethod, v.SecondPaymentMethod,
-                    v.TotalInCents, v.SecondPaymentAmountInCents,
-                    temFiltroForma ? formaPagamento : null)),
-                UltimaCompra = g.Max(v => v.SoldAt),
+                UserId        = g.Key,
+                Compras       = g.Count(),
+                GastoCents    = g.Sum(Valor),
+                BalcaoCents   = Soma(g, OrigemBalcao),
+                SiteCents     = Soma(g, OrigemSite),
+                PreVendaCents = Soma(g, OrigemPreVenda),
+                UltimaCompra  = g.Max(v => v.SoldAt),
             })
             .ToList();
     }
+
+    public const string OrigemBalcao   = "Balcao";
+    public const string OrigemSite     = "Site";
+    public const string OrigemPreVenda = "PreVenda";
+
+    /// <summary>
+    /// De onde veio a venda avulsa: balcão (PDV), pedido do site ou pré-venda. Mesma regra do
+    /// Financeiro e do kanban de Pedidos: <c>Origem == "Reserva"</c> é pedido do site e, dentro
+    /// dele, <c>ProductIsPreVenda</c> separa a pré-venda. Um lugar só, pra relatório de clientes,
+    /// ficha do cliente e "Minhas compras" não discordarem.
+    /// </summary>
+    public static string OrigemDaVenda(string? origem, bool productIsPreVenda) =>
+        origem != "Reserva" ? OrigemBalcao
+        : productIsPreVenda ? OrigemPreVenda
+                            : OrigemSite;
 
     /// <summary>
     /// Quanto de uma venda foi pago na forma filtrada. Sem filtro, é o total.

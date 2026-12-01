@@ -11,6 +11,11 @@ export interface ClienteInsightDto {
   email: string | null
   whatsApp: string | null
   gastoTotal: number
+  /** gastoTotal por origem. Balcão, site e pré-venda só vêm com `incluirPdv: true`. */
+  gastoComandas: number
+  gastoBalcao: number
+  gastoSite: number
+  gastoPreVenda: number
   ticketMedio: number
   numVisitas: number
   ultimaVisita: string | null
