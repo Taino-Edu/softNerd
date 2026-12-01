@@ -43,6 +43,14 @@ function fmtDate(iso: string) {
 
 const FORMA_LABEL: Record<string, string> = Object.fromEntries(FORMAS_PAGAMENTO.map(f => [f.value, f.label]))
 
+// Origem de cada transação como a API manda (TransacaoFinDto.Origem) → nome no PDF.
+const ORIGEM_LABEL: Record<string, string> = {
+  'Comanda':   'Mesa',
+  'PDV':       'Balcão',
+  'Site':      'Site',
+  'Pré-venda': 'Pré-venda',
+}
+
 // ── Helpers de desenho ────────────────────────────────────────────────────────
 
 function hRule(doc: any, y: number, color = LGRAY, lw = 0.3) {
@@ -147,17 +155,24 @@ export async function gerarRelatorioPDF(
   // ── Origem da Receita ──────────────────────────────────────────────────────
   y = sectionHeader(doc, 'Origem da Receita', y)
 
-  const pctC = d.receita > 0 ? (d.receitaComandas / d.receita * 100).toFixed(1) : '0.0'
-  const pctA = d.receita > 0 ? (d.receitaAvulsa   / d.receita * 100).toFixed(1) : '0.0'
+  // As quatro origens que a API soma na Receita Total (AnalyticsController.GetFinanceiro).
+  // Antes só saíam Comandas e Balcão, e a tabela não fechava com o total.
+  const pct = (v: number) => (d.receita > 0 ? (v / d.receita * 100).toFixed(1) : '0.0') + '%'
+  const origens: [string, number][] = [
+    ['Comandas (Mesas)',       d.receitaComandas],
+    ['Venda Avulsa (Balcão)',  d.receitaAvulsa],
+    ['Pedidos do Site',        d.receitaSite],
+    ['Pré-venda (Site)',       d.receitaPreVenda],
+  ]
+  const linhaTotal = origens.length
 
   doc.autoTable({
     startY: y,
     margin: { left: ML, right: MR },
     head: [['Origem', 'Valor', '% do Total']],
     body: [
-      ['Comandas (Mesas)',       fmt(d.receitaComandas), `${pctC}%`],
-      ['Venda Avulsa (Balcão)', fmt(d.receitaAvulsa),   `${pctA}%`],
-      ['Total',                  fmt(d.receita),          '100%'],
+      ...origens.map(([nome, v]) => [nome, fmt(v), pct(v)]),
+      ['Total', fmt(d.receita), '100%'],
     ],
     headStyles: {
       fillColor: [240, 240, 245], textColor: BLACK,
@@ -167,7 +182,7 @@ export async function gerarRelatorioPDF(
     alternateRowStyles: { fillColor: BGROW },
     columnStyles: { 1: { halign: 'right' }, 2: { halign: 'right' } },
     didParseCell: (data: any) => {
-      if (data.row.index === 2) {
+      if (data.row.index === linhaTotal) {
         data.cell.styles.fontStyle = 'bold'
         data.cell.styles.fillColor = [235, 235, 245]
       }
@@ -217,7 +232,7 @@ export async function gerarRelatorioPDF(
       margin: { left: ML + 2, right: MR },
       head: [['Origem', 'Cliente', 'Data / Hora', 'Valor']],
       body: f.transacoes.map(t => [
-        t.origem === 'Comanda' ? 'Mesa' : 'Balcão',
+        ORIGEM_LABEL[t.origem] ?? t.origem,
         t.cliente ?? '—',
         fmtDt(t.data),
         fmt(t.valor),

@@ -1,5 +1,13 @@
 # Changelog — Santuário Nerd
 
+## [v1.105.2] — 2026-12-01
+
+### Relatório financeiro (PDF): pedidos do site e pré-venda aparecem na origem da receita
+O Taino percebeu no relatório de novembro que a tabela "Origem da Receita" não fechava com a Receita Total: só tinha Comandas e Venda Avulsa (R$ 63.226,31 de R$ 91.115,83).
+- **A Receita Total já estava certa:** ela sempre somou os pedidos do site e a pré-venda. Só o PDF não mostrava essas duas linhas.
+- **Origem da Receita** agora lista Comandas, Venda Avulsa (Balcão), Pedidos do Site e Pré-venda (Site), e as porcentagens somam 100%.
+- **No detalhe por forma de pagamento**, venda do site e de pré-venda aparecem como "Site" e "Pré-venda", e não mais como "Balcão".
+
 ## [v1.105.0] — 2026-12-01
 
 ### Restrições CHECK e conferência de integridade no PostgreSQL (PIM IV, etapa 7)
