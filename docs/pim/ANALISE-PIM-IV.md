@@ -1,28 +1,29 @@
 # PIM IV × softNerd (Santuário Nerd) — o que já atende e o que falta
 
 > Análise de 23/10/2026 contra o `manual-pim-iv.md` (extraído de `Manual_PIM_IV_ADS_v2.docx`, nesta pasta),
-> **revisada em 07/11/2026** (ver "O que mudou desde 23/10" logo abaixo — o texto das etapas já está corrigido).
-> Só levantamento: nada foi implementado por causa do PIM ainda.
+> revisada em 07/11/2026 e **de novo em 11/11/2026** (ver "O que mudou" logo abaixo; o resumo e as etapas
+> 5, 6 e 7 já estão corrigidos).
 > ✅ atende · 🔸 atende em parte · ❌ falta
 
-## O que mudou desde 23/10 (conferido no `main` em 07/11/2026)
+## O que mudou desde 23/10 (conferido no `main`)
 
 O sistema andou e **algumas coisas que esta análise citava deixaram de existir**. O trabalho escrito só pode
 descrever o que está no código de hoje.
 
-| Assunto | 23/10 | 07/11 |
-|---|---|---|
-| Plataforma da API | ASP.NET Core 8 (suporte acaba em 10/11) | **.NET 10 LTS** em produção (v1.70.0) |
-| Front | Next.js 15 | Next.js 15 (`15.5.x`) |
-| Endpoints REST | 286 | **252** (lista em `docs/mapa/ENDPOINTS.md`) |
-| **NFC-e / fiscal** | citado como diferencial | **removido do sistema** (v1.71.0, 26/10). Não citar no texto |
-| WhatsApp automático, OFX, Mercado Pago | existiam | **removidos** (v1.73.0). Não citar |
-| Tenant-ERP (SaaS multi-loja) | em andamento | **fora do repositório** (v1.71.0) |
-| Testes de unidade | "mais de 620" | **608 casos** (605 passam, 3 ignorados) |
-| Procedures / triggers no PostgreSQL | 0 | **0** (continua o maior buraco do Banco) |
-| Bancos | PostgreSQL + MongoDB | PostgreSQL + MongoDB; **retirada do Mongo planejada** (Mongo ainda em 6 arquivos). Deixar pra descrever a arquitetura final, com um banco só |
-| Tempo real | SignalR | SignalR; **corrida de reconexão corrigida** (v1.84.1) e telas com rede de segurança |
-| Painel de venda e comanda | — | rascunho dos modais, Esc, uso no celular (v1.85.0) |
+| Assunto | 23/10 | 07/11 | 11/11 |
+|---|---|---|---|
+| Plataforma da API | ASP.NET Core 8 | **.NET 10 LTS** (v1.70.0) | igual |
+| Front | Next.js 15 | Next.js 15 (`15.5.x`) | igual (15.5.27) |
+| Endpoints REST | 286 | 252 | **257** |
+| **NFC-e / fiscal** | citado como diferencial | **removido** (v1.71.0). Não citar | igual |
+| WhatsApp automático, OFX, Mercado Pago | existiam | **removidos** (v1.73.0). Não citar | igual |
+| Tenant-ERP (SaaS multi-loja) | em andamento | **fora do repositório** | igual |
+| Testes de unidade | "mais de 620" | 608 | **627** (624 passam, 3 ignorados) |
+| Procedures / triggers no PostgreSQL | 0 | 0 | **feito** (v1.86.0): triggers, 3 funções, 1 procedure |
+| App móvel | não havia | não havia | **app Android da Liga em Flutter** (`mobile/`) |
+| Bancos | PostgreSQL + MongoDB | retirada do Mongo planejada | igual |
+| Tempo real | SignalR | reconexão corrigida (v1.84.1) | igual |
+| Documentação | — | — | **elicitação, diagramas (MER incluso), mapa de endpoints e de contato, análise de segurança** em `docs/` |
 
 **Para o trabalho escrito:** o que sobrou de funcionalidade é pedido do site → Pix → venda → estoque → financeiro;
 comanda por mesa (QR), crediário, pré-venda, Liga/Liguinha com telão, Vigia do sistema, LGPD e acessibilidade (VLibras).
@@ -36,13 +37,14 @@ comanda por mesa (QR), crediário, pré-venda, Liga/Liguinha com telão, Vigia d
 | 2 | Planejamento da solução (Empreendedorismo em TI) | 1,0 | 🔸 a solução existe e está em produção; falta o texto de negócio |
 | 3 | Responsabilidade social e diversidade (Rel. étnico-raciais) | 0,5 | 🔸 acessibilidade forte; diversidade e combate à discriminação não estão explícitos |
 | 4 | Solução Web (Desenvolvimento Web com .NET) | 2,0 | ✅ API ASP.NET Core + painel web completo |
-| 5 | Solução Mobile (Desenvolvimento Mobile) | 2,0 | ❌/🔸 só existe PWA/site responsivo — **não há aplicativo móvel** |
-| 6 | Arquitetura de Software (Programação Aplicada em .NET) | — | ✅ camadas, OO e módulos (já em .NET 10); faltam os diagramas |
-| 7 | Banco de Dados (Programação de BD) | 1,0 | 🔸 físico pronto; **faltam MER, modelo lógico, procedures e triggers** |
+| 5 | Solução Mobile (Desenvolvimento Mobile) | 2,0 | 🔸 **app Android da Liga em Flutter** (login, torneios, mesa, ranking); falta tempo real e notificação |
+| 6 | Arquitetura de Software (Programação Aplicada em .NET) | — | ✅ camadas, OO e módulos (.NET 10); diagramas em `docs/arquitetura/DIAGRAMAS.md` |
+| 7 | Banco de Dados (Programação de BD) | 1,0 | ✅/🔸 físico, procedures, funções e triggers prontos (v1.86.0); MER das entidades centrais em `DIAGRAMAS.md`; falta o script único |
 | 8 | Nuvem e DevOps (Cloud Computing e DevOps) | 0,5 | ✅ containers, CI/CD, monitoramento — falta escrever o plano |
 | 9 | Gerenciamento Ágil (Gerenc. de Projetos Ágil) | 1,0 | 🔸 backlog e entregas existem; faltam sprints e Kanban formais |
 
-Maiores buracos em pontos: **Mobile (2,0)**, **trabalho escrito/ABNT (1,0 + ele é a base de todas as outras notas)** e **Banco (MER, procedures, triggers)**.
+Maior buraco em pontos agora: o **trabalho escrito/ABNT** (1,0, e ele é a base de todas as outras notas). Mobile e Banco
+deixaram de ser buraco: falta acabamento (tempo real no app, script único do banco).
 
 ## Etapa por etapa
 
@@ -65,7 +67,7 @@ Maiores buracos em pontos: **Mobile (2,0)**, **trabalho escrito/ABNT (1,0 + ele 
 
 ### Etapa 4 — Solução Web (.NET) ✅
 - **Arquitetura:** API **ASP.NET Core (.NET 10 LTS)** + front **Next.js 15**; PostgreSQL (+ MongoDB, em retirada); SignalR (tempo real).
-- **APIs REST:** 252 endpoints (lista em `docs/mapa/ENDPOINTS.md`).
+- **APIs REST:** 257 endpoints (lista em `docs/mapa/ENDPOINTS.md`; visão por assunto em `docs/arquitetura/MAPA-ENDPOINTS-E-TOQUE.md`).
 - **Autenticação:** JWT em cookie **HttpOnly** + refresh token, bloqueio por senha errada, login rápido por QR da mesa.
 - **Segurança:** perfis e permissões de operador, rate limiting, CodeQL, auditoria, chaves de funcionalidade, firewall só Cloudflare.
 - **Estrutura administrativa:** painel `/admin` (PDV, estoque, financeiro, crediário, liguinha, relatórios).
@@ -73,43 +75,41 @@ Maiores buracos em pontos: **Mobile (2,0)**, **trabalho escrito/ABNT (1,0 + ele 
 - **Observação:** a disciplina é "Desenvolvimento Web com .NET". A API é .NET, mas as telas são Next.js (React). Vale confirmar com o professor se isso conta ou se ele espera telas em .NET (Razor/Blazor/MVC).
 - **Versão:** ✅ migrado pro .NET 10 LTS (v1.70.0), antes do fim do suporte do .NET 8 (10/11/2026).
 
-### Etapa 5 — Solução Mobile ❌/🔸 (vale 2,0)
-- **Já temos:** site 100% responsivo, **PWA** (manifest `standalone` + service worker, instala na tela inicial) e push no celular. A parte do jogador da liguinha é praticamente um app (código → deck → mesa → resultado → ranking).
-- **Falta:** o manual pede **aplicativo móvel integrado**: telas principais, fluxo de navegação, autenticação, **sincronização de dados** e integração com as APIs. PWA pode não ser aceito como "aplicativo".
-- **Caminhos possíveis** (decidir antes de fazer):
-  1. **.NET MAUI** — app nativo em C#, combina com o curso (.NET), consome a mesma API.
-  2. **React Native (Expo)** — reaproveita o conhecimento do front.
-  3. Defender o **PWA** como app (mais barato, mas arriscado na nota).
-- Escopo sugerido do app: login, minha conta (pontos, pedidos, Pokémon preferido), liguinha (entrar com código, minha mesa, lançar resultado, ranking) e pré-venda — com cache offline e sincronização.
+### Etapa 5 — Solução Mobile 🔸 (vale 2,0)
+- **Já temos:**
+  - **App Android da Liga em Flutter** (`mobile/`, v1.0.0+1): login com a mesma API (cookies num `PersistCookieJar`,
+    a sessão sobrevive ao fechar o app), meus torneios, entrar com código, minha mesa, ranking da Liga Mensal.
+    Estado com Riverpod, HTTP com Dio. Identidade visual da loja (fonte Nunito, cores, logo, ícone adaptativo).
+  - Site 100% responsivo e **PWA** (instala na tela inicial), com push no navegador.
+- **Falta:** tempo real no app (SignalR do `TorneioHub`; há branch em andamento), notificação nativa (exigiria
+  Firebase Cloud Messaging no back), iPhone e uma página de download do APK.
 
 ### Etapa 6 — Arquitetura de Software ✅
 - **Já temos:**
   - **Camadas**: `Controllers` → `Services` (`Interfaces` + `Implementations`) → `Data` (EF Core) → `Models`/`DTOs`.
   - **OO**: injeção de dependência, interfaces, `Common`, `Validation`, `Middleware`.
   - **Módulos**: `Services/Liga`, `Services/Vigia`, `Services/Pedidos`, `Services/Crediarios`, `Services/Campeonatos`, Pix.
-  - **Testes**: 608 casos de teste de unidade (605 passam, 3 ignorados) + CI com Postgres de verdade e carga.
-- **Falta:** diagramas — de camadas/componentes e de classes de um módulo (ex.: Liga).
+  - **Testes**: 627 casos de teste de unidade (624 passam, 3 ignorados) + CI com Postgres de verdade e carga.
+- **Diagramas:** contexto, implantação/rede, camadas, sequência (Pix, mesa, login, liguinha), estados e CI/CD em
+  `docs/arquitetura/DIAGRAMAS.md`. **Falta** só um diagrama de classes de um módulo (ex.: `Services/Liga`).
 
-### Etapa 7 — Banco de Dados 🔸
+### Etapa 7 — Banco de Dados ✅/🔸
 - **Já temos:**
-  - **Modelo físico**: 32+ tabelas (`CardGameStore/Data/Inicializacao/postgres.sql` + EF Core); lista em `docs/mapa/BACKEND.md`.
+  - **Modelo físico**: 37 tabelas (`CardGameStore/Data/Inicializacao/postgres.sql` + EF Core); lista em `docs/mapa/BACKEND.md`.
+  - **MER** das entidades centrais (diagrama 11 de `docs/arquitetura/DIAGRAMAS.md`).
+  - **Triggers** (v1.86.0): `updated_at` automático em 12 tabelas e auditoria de estoque em `estoque_movimentos`.
+  - **Funções**: `fn_estoque_baixo`, `fn_fechamento_comandas`, `fn_saldo_crediario`; **procedure** `pr_manutencao_banco`.
+    Em uso por `/api/relatorios/banco/*`, testadas no CI num Postgres real (`tests/sql/procedures-triggers.sql`).
   - **Índices**, chaves únicas e regras de concorrência (ex.: Pix, homologar).
-- **Falta:**
-  - **MER** e **modelo lógico** (diagramas).
-  - **Procedures**: hoje **0**.
-  - **Triggers**: hoje **0** — toda a regra mora no C#.
-  - **Script completo** num arquivo só, pras APIs/Web/Mobile: hoje o banco nasce do EF + `postgres.sql`. Dá pra gerar com `pg_dump --schema-only`.
-- **Sugestão (sem quebrar o sistema):**
-  - **Triggers**: `updated_at` automático, ou auditoria de mudança de estoque.
-  - **Procedures/functions**: fechamento do caixa do dia, ranking da Liga Mensal, relatório de vendas por período.
-  - Criar no `postgres.sql` (idempotente, como a regra da casa) e chamar de algum relatório, pra mostrar em uso.
+- **Falta:** **script completo** num arquivo só (dá pra gerar com `pg_dump --schema-only`) e, se o professor pedir,
+  o modelo lógico com todas as 37 tabelas.
 
 ### Etapa 8 — Nuvem e DevOps ✅ (só pede o plano)
 - **Já temos:**
   - **Containers**: Docker para API, front, nginx, Postgres e Mongo (`deploy/docker-compose.prod.yml`).
-  - **CI/CD**: GitHub Actions com testes, Postgres de verdade, carga, CodeQL e build das imagens. Deploy com aprovação, backup antes e **troca sem queda**.
+  - **CI/CD**: GitHub Actions com testes, Postgres de verdade, carga, CodeQL e build das imagens. Deploy automático após o merge, backup antes e **troca sem queda** (diagramas 2 e 10 de `docs/arquitetura/DIAGRAMAS.md`).
   - **Monitoramento**: robô de smoke a cada 30 min, **Vigia do sistema** (alertas), logs guardados por 30 dias.
-  - **Segurança**: Cloudflare na frente, firewall, chaves fora do código, atualizações de segurança (Node 24, nginx 1.30).
+  - **Segurança**: Cloudflare na frente, firewall, chaves fora do código, atualizações de segurança (Node 24, nginx 1.30). Análise completa em `docs/seguranca/ANALISE-SEGURANCA.md`.
 - **Falta:**
   - Escrever o plano: arquitetura em nuvem, serviços, escalabilidade.
   - **Atenção**: hoje é uma **VPS** (Hostinger) + Cloudflare. Pro texto, descrever como IaaS e propor a evolução (ex.: Postgres gerenciado, réplica da API atrás de balanceador) como plano de escalabilidade.
@@ -141,4 +141,17 @@ Maiores buracos em pontos: **Mobile (2,0)**, **trabalho escrito/ABNT (1,0 + ele 
 
 ## Perguntas em aberto
 1. O professor de "Web com .NET" aceita front em Next.js com API em .NET?
-2. Prazo de entrega.
+2. ~~Prazo de entrega~~ — **14/11/2026**.
+
+## Material pronto para o trabalho escrito (11/11/2026)
+| Seção do trabalho | De onde tirar |
+|---|---|
+| Caracterização, problemas, partes interessadas, requisitos | `docs/requisitos/ELICITACAO.md` |
+| Arquitetura, diagramas, MER | `docs/arquitetura/DIAGRAMAS.md` |
+| APIs e jornada do usuário | `docs/arquitetura/MAPA-ENDPOINTS-E-TOQUE.md` |
+| Segurança e LGPD | `docs/seguranca/ANALISE-SEGURANCA.md` |
+| Stack, versões, como rodar | `docs/DOCUMENTACAO-TECNICA.md` |
+| Entregas por versão (base para sprints retroativas) | `frontend/public/CHANGELOG.md`, `docs/planejamento/BACKLOG.md` |
+
+Lembrete do manual: o texto do trabalho precisa ser **autoral e com citação**. Esses documentos são fonte, não
+texto para colar.

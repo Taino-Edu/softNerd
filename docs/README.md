@@ -3,15 +3,23 @@
 | Documento | Do que trata |
 |---|---|
 | **[mapa/README.md](mapa/README.md)** | **Onde fica cada coisa e o que muda junto** — comece por aqui antes de alterar algo. Inclui as listas geradas de endpoints, telas, componentes e tabelas (`python scripts/gerar-mapa.py`) |
-| [DOCUMENTACAO-TECNICA.md](DOCUMENTACAO-TECNICA.md) | Arquitetura, como rodar, estrutura, endpoints, regras de negócio, testes, variáveis de ambiente |
+| [DOCUMENTACAO-TECNICA.md](DOCUMENTACAO-TECNICA.md) | Stack e versões, como rodar, banco, autenticação, integrações, variáveis, deploy e testes |
+| [requisitos/ELICITACAO.md](requisitos/ELICITACAO.md) | Partes interessadas, técnicas de elicitação, requisitos funcionais e não funcionais, regras de negócio, o que foi descartado |
+| [arquitetura/DIAGRAMAS.md](arquitetura/DIAGRAMAS.md) | Diagramas em Mermaid: contexto, rede e portas, camadas, fluxos (Pix, mesa, login, liguinha), estados, CI/CD e MER |
+| [arquitetura/MAPA-ENDPOINTS-E-TOQUE.md](arquitetura/MAPA-ENDPOINTS-E-TOQUE.md) | Endpoints por assunto e por nível de acesso, superfície pública, e o mapa de pontos de contato (jornada do cliente) |
+| [seguranca/ANALISE-SEGURANCA.md](seguranca/ANALISE-SEGURANCA.md) | Superfície de ataque, controles, achados com severidade, STRIDE, LGPD e plano de ação |
+| [liguinha.md](liguinha.md) | Arquitetura do torneio suíço (rodadas, partidas, tempo real) |
 | [operacao/BACKUP.md](operacao/BACKUP.md) | Backup do Postgres/Mongo pro Google Drive (rclone + cron) e restauração |
-| [planejamento/BACKLOG.md](planejamento/BACKLOG.md) | Pedidos levantados e ainda não implementados |
+| [planejamento/BACKLOG.md](planejamento/BACKLOG.md) | Backlog vivo: em andamento, esperando alguém, na fila, feito |
+| [pim/ANALISE-PIM-IV.md](pim/ANALISE-PIM-IV.md) | O que o sistema já atende do manual do PIM IV e o que falta |
 
 Fora desta pasta:
 
-- [`../README.md`](../README.md) — visão geral, deploy e variáveis de produção
+- [`../README.md`](../README.md) — visão geral e links
 - [`../frontend/public/CHANGELOG.md`](../frontend/public/CHANGELOG.md) — histórico de versões (exibido em Admin → Sobre)
-- [`../tests/README.md`](../tests/README.md) — testes unitários e arquivos `.http`
+- [`../tests/README.md`](../tests/README.md) — testes de unidade e arquivos `.http`
 
-Documentos antigos (auditorias, devlogs, planejamentos já entregues, roteiros do PIM) foram
-retirados em 14/09/2026 e continuam acessíveis pelo histórico do git.
+Regra: documento que descreve o sistema **diz a data em que foi conferido** contra o código. Quando o
+código muda o que um documento afirma, o documento muda no mesmo PR (ou sai). Documentos antigos
+(auditorias, devlogs, planejamentos já entregues) foram retirados em 14/09/2026 e em 11/11/2026 e continuam
+no histórico do git.

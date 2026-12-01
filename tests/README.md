@@ -1,6 +1,8 @@
 # 🧪 softNerd — Pasta de Testes
 
-Esta pasta contém dois tipos de testes para cobrir todos os componentes do sistema.
+Esta pasta tem os testes de unidade (rodam em todo PR), o teste SQL das procedures/triggers (roda no CI
+num Postgres real) e chamadas de exemplo da API para o REST Client. Conferido em 11/11/2026: **627 testes de
+unidade** (624 passam, 3 ignorados).
 
 ---
 
@@ -8,8 +10,10 @@ Esta pasta contém dois tipos de testes para cobrir todos os componentes do sist
 
 ```
 tests/
-├── api/                          # Testes de integração via REST Client (VS Code)
-│   ├── http-client.env.json      # Variáveis de ambiente (tokens, IDs)
+├── sql/
+│   └── procedures-triggers.sql   # triggers, funções e procedure do postgres.sql (CI, dentro de um ROLLBACK)
+├── api/                          # Chamadas de exemplo via REST Client (VS Code) — cobrem só os módulos antigos
+│   ├── http-client.env.json      # Variáveis (versionado só com valores de exemplo)
 │   ├── 01-auth.http              # Login, quick-login, refresh, logout (HttpOnly cookies)
 │   ├── 02-products.http          # CRUD de produtos + ajuste de estoque
 │   ├── 03-comanda.http           # Comanda: abrir, adicionar, remover, pontos, fechar
@@ -22,18 +26,15 @@ tests/
 │
 └── unit/
     └── CardGameStore.Tests/
-        ├── CardGameStore.Tests.csproj
-        └── Services/
-            ├── ComandaServiceTests.cs      # Estoque, pontos, comanda
-            ├── AuthServiceTests.cs         # Login, quick-login, BCrypt
-            ├── ProductServiceTests.cs      # CRUD de produtos
-            ├── UserServiceTests.cs         # Perfil de usuário, LGPD UpdateMe/Anonimizar
-            ├── ChampionshipServiceTests.cs # Campeonatos
-            ├── AnnouncementServiceTests.cs # Anúncios
-            ├── VendaAvulsaServiceTests.cs  # Venda avulsa
-            ├── LgpdServiceTests.cs         # UpdateMeAsync, AnonimizarAsync (LGPD)
-            └── AuditServiceTests.cs        # Hash de IP, claims, contexto nulo
+        ├── Services/      # 28 arquivos — regras de negócio (auth, comanda, PDV, crediário, Pix, liguinha, Liga Mensal, Vigia…)
+        ├── Controllers/   # 6 — respostas HTTP e permissões
+        ├── Middleware/    # 3 — permissão do operador, fotos leves, log de pedidos
+        ├── Deploy/        # 6 — regras do deploy (robô espera 1 min, docker rm guarda log, versão do nginx…)
+        ├── Models/  DTOs/  Data/  Hubs/
+        └── CardGameStore.Tests.csproj
 ```
+
+Os testes de unidade usam **SQLite em memória** (e EF InMemory em alguns casos); o Mongo é simulado.
 
 ---
 
@@ -150,7 +151,8 @@ reportgenerator \
 
 ## ⚠️ Atenção
 
-- O arquivo `http-client.env.json` **já está no .gitignore** — não commitá-lo com tokens reais
-- Os testes unitários usam banco **InMemory** (sem necessidade de Docker)
+- O `http-client.env.json` **é versionado** (só com valores de exemplo, e o repositório é público). Não grave
+  senha nem token real nele: use um `http-client.private.env.json` local, que o REST Client também lê
+- Os testes unitários usam **SQLite em memória** (sem necessidade de Docker)
 - Os testes de API precisam do backend rodando na porta `5000`
 - O upload de imagem (09-upload.http) requer um arquivo local — edite `@imagePath` no arquivo
