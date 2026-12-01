@@ -386,7 +386,9 @@ export default function PdvVenda({
           setPixPendente(null)
           limparRascunhos('pdv:')
           onComplete(data.venda)
-          toast.success('O Pix do QR tinha acabado de cair — a venda entrou por ele.')
+          // Venda entrou mas a outra parte do pagamento falhou (cashback, pontos, crediário): avisa.
+          if (data.erro) toast.error(data.erro, { duration: 10000 })
+          else toast.success('O Pix do QR tinha acabado de cair — a venda entrou por ele.')
           return
         }
         if (data.status === 'CONCLUIDA') {
