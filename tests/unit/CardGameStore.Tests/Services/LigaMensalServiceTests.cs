@@ -153,11 +153,11 @@ public class LigaMensalServiceTests
         var ana = amb.Jogador("Ana");
         // 31/10 às 22h em Brasília já é 01/11 em UTC — tem que contar em outubro
         amb.Campeonato(Br(2026, 10, 31, hora: 22), resultado: [(ana, 1, null)]);
-        // 01/11 às 00h30 em Brasília — novembro
+        // 01/11 às 00h30 em Brasília — novembro, já com o ponto de participação pra todos (2º = 7 + 1)
         amb.Campeonato(Br(2026, 11, 1, hora: 0).AddMinutes(30), resultado: [(ana, 2, null)]);
 
         (await amb.Liga.RankingAsync(2026, 10)).Ranking.Single().TotalPoints.Should().Be(10);
-        (await amb.Liga.RankingAsync(2026, 11)).Ranking.Single().TotalPoints.Should().Be(7);
+        (await amb.Liga.RankingAsync(2026, 11)).Ranking.Single().TotalPoints.Should().Be(8);
     }
 
     [Fact]
@@ -174,6 +174,85 @@ public class LigaMensalServiceTests
         var r = await amb.Liga.RankingAsync(2026, 10);
 
         r.Ranking.Select(l => l.PlayerName).Should().Equal("Davi", "Bia", "Carla");
+        // Davi jogou mais etapas; Bia e Carla empatam em pontos, etapas e vitórias: dividem a posição
+        r.Ranking.Select(l => l.Position).Should().Equal(1, 2, 2);
+    }
+
+    // -------------------------------------------------------------------------
+    // Ponto de participação pra todos (chave liga-ponto-participacao, desde nov/2026)
+    // -------------------------------------------------------------------------
+
+    [Theory]
+    [InlineData(1, 11)]
+    [InlineData(2, 8)]
+    [InlineData(3, 6)]
+    [InlineData(4, 4)]
+    [InlineData(5, 1)]
+    [InlineData(32, 1)]
+    public void ComParticipacao_TopQuatroGanhaMaisUm(int colocacao, int pontos) =>
+        RegraDePontosLiga.ComParticipacao(colocacao).Should().Be(pontos);
+
+    [Fact]
+    public async Task Novembro_CasoDoMaikon_EmpateEm27_CabralNaFrentePorVencerMaisEtapas()
+    {
+        // Novembro/2026 de verdade: Samuel 1º, 3º, 3º, 4º (23 na regra antiga) e Lucas Cabral 1º, 1º, 4º e
+        // um 6º (24). Com o ponto de participação pra todos, os dois vão a 27 e jogaram as 4 etapas;
+        // o Cabral venceu 2 e o Samuel 1 — o Cabral fica em 1º.
+        var amb = Criar();
+        var samuel = amb.Jogador("SAMUEL DA CRUZ CARDOSO");
+        var lucas = amb.Jogador("Lucas Cabral");
+        amb.Campeonato(Br(2026, 11, 3), resultado: [(samuel, 1, null), (lucas, 4, null)]);
+        amb.Campeonato(Br(2026, 11, 10), resultado: [(lucas, 1, null), (samuel, 3, null)]);
+        amb.Campeonato(Br(2026, 11, 17), resultado: [(lucas, 1, null), (samuel, 3, null)]);
+        amb.Campeonato(Br(2026, 11, 24), resultado: [(samuel, 4, null), (lucas, 6, null)]);
+
+        var r = await amb.Liga.RankingAsync(2026, 11);
+
+        r.Ranking.Select(l => (l.PlayerName, l.TotalPoints, l.Position)).Should().Equal(
+            ("Lucas Cabral", 27, 1), ("SAMUEL DA CRUZ CARDOSO", 27, 2));
+    }
+
+    [Fact]
+    public async Task Desempate_MaisEtapasJogadasVemAntesDeMaisVitorias()
+    {
+        var amb = Criar();
+        var ana = amb.Jogador("Ana");
+        var beto = amb.Jogador("Beto");
+        // Ana: 1º (11) + 1º (11) = 22 em 2 etapas. Beto: 1º (11) + 3º (6) + 4º (4) + 6º (1) = 22 em 4 etapas.
+        amb.Campeonato(Br(2026, 11, 3), resultado: [(ana, 1, null), (beto, 6, null)]);
+        amb.Campeonato(Br(2026, 11, 10), resultado: [(ana, 1, null), (beto, 3, null)]);
+        amb.Campeonato(Br(2026, 11, 17), resultado: [(beto, 1, null)]);
+        amb.Campeonato(Br(2026, 11, 24), resultado: [(beto, 4, null)]);
+
+        var r = await amb.Liga.RankingAsync(2026, 11);
+
+        r.Ranking.Select(l => (l.PlayerName, l.TotalPoints, l.Position)).Should().Equal(
+            ("Beto", 22, 1), ("Ana", 22, 2));
+    }
+
+    [Fact]
+    public async Task ChaveDesligada_VoltaARegraAntiga()
+    {
+        var amb = Criar();
+        amb.Db.FuncionalidadesEstado.Add(new FuncionalidadeEstado
+        {
+            Codigo = CardGameStore.Configuration.Funcionalidades.LigaPontoParticipacao, Ligada = false,
+        });
+        amb.Db.SaveChanges();
+        var ana = amb.Jogador("Ana");
+        amb.Campeonato(Br(2026, 11, 3), resultado: [(ana, 1, null)]);
+
+        (await amb.Liga.RankingAsync(2026, 11)).Ranking.Single().TotalPoints.Should().Be(10);
+    }
+
+    [Fact]
+    public async Task MesesAntesDeNovembro_FicamComoForamPremiados()
+    {
+        var amb = Criar();
+        var ana = amb.Jogador("Ana");
+        amb.Campeonato(Br(2026, 10, 24), resultado: [(ana, 1, null)]);
+
+        (await amb.Liga.RankingAsync(2026, 10)).Ranking.Single().TotalPoints.Should().Be(10);
     }
 
     // -------------------------------------------------------------------------

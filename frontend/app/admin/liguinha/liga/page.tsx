@@ -18,7 +18,8 @@ import { ligaMensalApi, LigaEstatisticasDto, PeriodoLiga } from '@/lib/api'
 import { hojeBrasil, somarDias } from '@/lib/format'
 import { pixel } from '@/lib/fontePixel'
 import SpriteDeck from '@/components/liga/SpriteDeck'
-import { dataBR } from '@/components/liga/admin/nomes'
+import { dataBR, tabelaDePontos, valeParticipacao } from '@/components/liga/admin/nomes'
+import { useFuncionalidade } from '@/lib/useFuncionalidade'
 
 const PERIODOS: { p: PeriodoLiga; rotulo: string }[] = [
   { p: 'semana', rotulo: 'Semana' }, { p: 'mes', rotulo: 'Mês' }, { p: 'ano', rotulo: 'Temporada' },
@@ -62,6 +63,7 @@ function textoWhatsApp(d: LigaEstatisticasDto) {
 }
 
 export default function LigaMetricasPage() {
+  const participacaoLigada = useFuncionalidade('liga-ponto-participacao')
   const hoje = hojeBrasil()
   const [periodo, setPeriodo] = useState<PeriodoLiga>('mes')
   // âncora do período: um dia dentro dele (yyyy-mm-dd, calendário de Brasília)
@@ -97,6 +99,8 @@ export default function LigaMetricasPage() {
   }
 
   const lider = d?.ranking[0]
+  // Empatados em tudo dividem a posição: com empate no topo, todos os líderes
+  const lideres = d?.ranking.filter(l => l.posicao === 1).map(l => l.nome).join(' e ')
 
   return (
     <div className="p-4 sm:p-6 space-y-6">
@@ -140,7 +144,7 @@ export default function LigaMetricasPage() {
             <Numero icone={<CalendarDays className="w-3.5 h-3.5" />} rotulo="Média por etapa" valor={d.resumo.mediaPorEtapa.toLocaleString('pt-BR')} detalhe="jogadores" />
             <Numero icone={<Sparkles className="w-3.5 h-3.5" />} rotulo="Novatos" valor={d.resumo.novatos} detalhe="primeira etapa na Liga" />
             <Numero icone={<Crown className="w-3.5 h-3.5" />} rotulo={periodo === 'semana' ? 'Melhor da semana' : periodo === 'mes' ? 'Líder do mês' : 'Líder da temporada'}
-              valor={<span className="text-xl truncate block">{lider?.nome ?? '—'}</span>} detalhe={lider ? `${lider.pontos} pts` : 'sem pontos ainda'} />
+              valor={<span className="text-xl truncate block">{lideres || '—'}</span>} detalhe={lider ? `${lider.pontos} pts` : 'sem pontos ainda'} />
           </div>
 
           {d.ranking.length === 0 ? (
@@ -197,7 +201,8 @@ export default function LigaMetricasPage() {
                   </table>
                 </div>
                 <p className="text-[11px] text-gray-500 px-4 py-3 border-t border-surface-500">
-                  Pontos por etapa: 1º 10 · 2º 7 · 3º 5 · 4º 3 · demais 1. Empate em pontos: quem jogou mais etapas.
+                  Pontos por etapa: {tabelaDePontos(valeParticipacao(new Date().toISOString(), participacaoLigada))} (desde nov/2026, o Top 4 também ganha o ponto de participação).
+                  Empate: mais etapas jogadas, depois mais etapas vencidas; empatados em tudo dividem a posição.
                   V-E-D e % só das etapas jogadas no sistema (a lançada de fora tem só a colocação).
                 </p>
               </section>

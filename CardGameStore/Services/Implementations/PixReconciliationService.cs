@@ -31,13 +31,15 @@ public class PixReconciliationService : IPixReconciliationService
     private readonly IPushService     _push;
     private readonly ILogger<PixReconciliationService> _logger;
     private readonly PedidoVendaService? _pedidoVenda;
+    private readonly PdvPixVendaService? _pdvPixVenda;
 
     public PixReconciliationService(
         AppDbContext db, InterSyncService inter, IComandaService comanda,
         IEmailService email, IPushService push, ILogger<PixReconciliationService> logger,
-        PedidoVendaService? pedidoVenda = null)
+        PedidoVendaService? pedidoVenda = null, PdvPixVendaService? pdvPixVenda = null)
     {
         _pedidoVenda = pedidoVenda;
+        _pdvPixVenda = pdvPixVenda;
         _db      = db;
         _inter   = inter;
         _comanda = comanda;
@@ -126,9 +128,8 @@ public class PixReconciliationService : IPixReconciliationService
                 case PixCobrancaOrigem.Reserva:
                     (avisoEquipe, avisoCliente) = await BaixarReservaAsync(pix);
                     break;
-                // VendaAvulsa existe no enum mas nenhum fluxo gera cobrança com ela — nada a baixar.
+                // Pix do PDV (chave "pdv-pix-qr"): a venda é gravada depois do commit (mora no Mongo).
                 case PixCobrancaOrigem.VendaAvulsa:
-                    _logger.LogInformation("Cobrança Pix {TxId} de VendaAvulsa paga — origem sem baixa automatizada, ignorando.", pix.TxId);
                     break;
             }
 
@@ -145,6 +146,14 @@ public class PixReconciliationService : IPixReconciliationService
 
         // Pedido do site pago = venda do dia. Fora da transação: a venda mora no Mongo. Falha aqui não desfaz a baixa — o serviço avisa
         // os admins e o "Homologar" continua resolvendo.
+        // Pix do PDV pago = a venda montada no caixa entra agora, mesmo com a tela do PDV fechada (robô).
+        // Falha aqui não desfaz a baixa: a tela mostra o motivo e o Vigia avisa (pix-pdv-sem-venda).
+        if (pix.Origem == PixCobrancaOrigem.VendaAvulsa && _pdvPixVenda is not null)
+        {
+            try { await _pdvPixVenda.RegistrarVendaDoPagamentoAsync(pix); }
+            catch (Exception ex) { _logger.LogError(ex, "Venda do PDV não registrada após o Pix {TxId}.", pix.TxId); }
+        }
+
         if (pix.Origem == PixCobrancaOrigem.Reserva && _pedidoVenda is not null)
         {
             try { await _pedidoVenda.RegistrarVendaDoPagamentoAsync(pix); }

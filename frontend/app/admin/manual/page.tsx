@@ -262,7 +262,7 @@ const SECOES: Secao[] = [
     titulo: 'Liga Mensal',
     cor: '#A3E635',
     itens: [
-      { t: 'O que é', d: 'Ranking mensal que soma as colocações dos campeonatos do mês: 1º lugar = 10 pontos, 2º = 7, 3º = 5, 4º = 3 e os demais participantes = 1.' },
+      { t: 'O que é', d: 'Ranking mensal que soma as colocações dos campeonatos do mês: 1º lugar = 10 pontos, 2º = 7, 3º = 5, 4º = 3, mais 1 ponto de participação pra todo mundo em cada etapa (desde novembro de 2026: 1º = 11, 2º = 8, 3º = 6, 4º = 4 e os demais = 1). Empate em pontos: fica na frente quem jogou mais etapas no mês e, depois, quem venceu mais etapas; empatados em tudo dividem a posição.' },
       { t: 'De onde vêm os pontos', d: 'Direto das colocações que você já lança em cada campeonato — não precisa cadastrar nada duas vezes.' },
       { t: 'Lançamento manual', d: 'Em Eventos → Liga Mensal dá pra digitar jogador e pontos direto, sem campeonato cadastrado. Serve pra migrar o histórico que estava anotado no papel.' },
       { t: 'Página pública', d: 'O ranking do mês fica visível pros clientes em /liga, com o link na navbar do site.' },

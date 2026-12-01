@@ -76,9 +76,32 @@ public class VendaAvulsaRequest
     [System.Text.Json.Serialization.JsonIgnore] // só o back preenche (homologação/pagamento); o PDV não manda
     public bool ProductIsPreVenda { get; set; }
 
+    /// <summary>Cobrança Pix do PDV que pagou esta venda (chave "pdv-pix-qr"). Uso interno: a venda
+    /// só é gravada quando o Pix cai, e é por este txid que ela nunca sai em dobro.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] // só o back preenche (homologação/pagamento); o PDV não manda
+    public string? PixTxId { get; set; }
+
     public bool IsPaymentMethodValid() =>
         Models.MongoDB.PaymentMethod.IsValid(PaymentMethod) &&
         (SecondPaymentMethod == null || Models.MongoDB.PaymentMethod.IsValid(SecondPaymentMethod));
+}
+
+/// <summary>Valores de uma venda do PDV antes de gravar (ver IVendaAvulsaService.CalcularAsync).</summary>
+public sealed record VendaAvulsaTotais(
+    int     SubtotalEmCentavos,
+    int     DescontoEmCentavos,
+    int     DescontoPercentualGravado,
+    int     TotalEmCentavos,
+    string  PrimeiraForma,
+    int     PrimeiroValorEmCentavos,
+    string? SegundaForma,
+    int     SegundoValorEmCentavos)
+{
+    /// <summary>Quanto desta venda é pago no Pix (forma principal ou a segunda). 0 = sem Pix.</summary>
+    public int ValorNoPix =>
+        PrimeiraForma == PaymentMethod.Pix ? PrimeiroValorEmCentavos
+        : SegundaForma == PaymentMethod.Pix ? SegundoValorEmCentavos
+        : 0;
 }
 
 public class VendaAvulsaItemRequest
