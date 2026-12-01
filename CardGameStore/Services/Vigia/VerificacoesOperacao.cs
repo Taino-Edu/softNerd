@@ -63,6 +63,30 @@ public class VerificacaoPixComandaSemFechar(AppDbContext db) : IVerificacaoVigia
     }
 }
 
+/// <summary>Pix do PDV pago há mais de 10 min e a venda não entrou (chave "pdv-pix-qr").</summary>
+public class VerificacaoPixPdvSemVenda(AppDbContext db) : IVerificacaoVigia
+{
+    public string Codigo => "pix-pdv-sem-venda";
+    public string Nome => "Pix do PDV pago e a venda não entrou";
+
+    public async Task<IReadOnlyList<Achado>> VerificarAsync(CancellationToken ct)
+    {
+        var limite = DateTime.UtcNow.AddMinutes(-10);
+        var desde = DateTime.UtcNow - VigiaPedidos.Janela;
+        var pagos = await db.PixCobrancas.AsNoTracking()
+            .Where(p => p.Origem == PixCobrancaOrigem.VendaAvulsa && p.VendaAvulsaPedidoJson != null
+                        && p.PagoEm != null && p.PagoEm < limite && p.PagoEm >= desde
+                        && (p.VendaAvulsaId == null || p.VendaAvulsaId.StartsWith(Implementations.PdvPixVendaService.Registrando)))
+            .Select(p => new { p.TxId, p.ValorEmCentavos, p.PagoEm, p.NomeDevedor })
+            .ToListAsync(ct);
+        return pagos.Select(p => new Achado(p.TxId, VigiaGravidade.Critico,
+            $"Pix do PDV pago sem venda: {p.NomeDevedor ?? "cliente"}",
+            $"Pix de {VigiaPedidos.Reais(p.ValorEmCentavos)} pago em {Brasilia.Formatar(p.PagoEm!.Value)} e a venda não entrou no " +
+            $"Financeiro. Registre a venda no PDV como Pix (sem QR). Pix {p.TxId}.",
+            "/admin/venda-avulsa")).ToList();
+    }
+}
+
 /// <summary>Torneio em andamento há mais de 12 h: não encerrado, a colocação não grava e a Liga não soma.</summary>
 public class VerificacaoTorneioNaoEncerrado(AppDbContext db) : IVerificacaoVigia
 {

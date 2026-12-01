@@ -1,5 +1,16 @@
 # Changelog — Santuário Nerd
 
+## [v1.103.0] - 2026-11-30
+
+### PDV: QR Code do Pix na hora de cobrar
+Pedido do Maikon: o PDV gerar o QR do Pix. Até aqui só a comanda gerava. No PDV, "Confirmar venda · Pix" registrava a venda direto, e o cliente pagava na chave da loja sem o sistema conferir.
+- **Cobrar no Pix:** com Pix na forma de pagamento, o botão vira **Cobrar no Pix** e abre o QR Code do Inter, com o copia-e-cola embaixo.
+- **Valor certo:** o QR cobra exatamente o que a venda vai gravar. Entram o preço de balcão, a promoção, o preço do tamanho/cor e o desconto. No pagamento dividido, o QR cobra só a parte do Pix, e o resto é recebido no balcão.
+- **A venda só entra quando o Pix cai:** a tela confere sozinha a cada 5 segundos. Quando o Pix cai, a venda é registrada e aparece o recibo. Se a tela fechar antes, o robô do Pix registra a venda quando o pagamento chegar.
+- **Fechou o QR sem receber:** a cobrança é cancelada no banco e a venda continua montada no PDV. Se o cliente pagou nesse meio-tempo, a venda entra normalmente.
+- **Plano B:** se o Inter não responder, ou se o Pix cair e a venda não entrar (ex.: o estoque acabou nesse meio-tempo), aparece **Registrar a venda sem QR**, que é o jeito de antes. O Vigia avisa se algum Pix do PDV foi pago e a venda não entrou.
+- **Com volta:** chave "PDV: QR Code do Pix na hora de cobrar". Desligada, o Pix volta a registrar a venda na hora, sem QR.
+
 ## [v1.102.0] - 2026-11-25
 
 ### Mercado de Cartas: cadastro da carta em telas próprias
