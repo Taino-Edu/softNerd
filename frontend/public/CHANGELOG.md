@@ -8,6 +8,16 @@ O Taino lembrou que às vezes o cliente não paga pelo QR: já fez o Pix na chav
 - **Com o QR já aberto**, o mesmo botão aparece embaixo do código. Ele cancela a cobrança no Inter antes de registrar, para o cliente não pagar duas vezes. Se o Pix do QR tinha acabado de cair, vale a venda dele e nada é registrado em dobro.
 - Vale também para o pagamento dividido (só a parte do Pix) e para Pix com crediário.
 
+## [v1.105.4] - 2026-12-01
+
+### Segurança: headers de proteção nas páginas do site
+O Taino olhou a resposta do site com `curl -I` e viu que as páginas diziam qual tecnologia rodava (`X-Powered-By: Next.js`) e não mandavam nenhum header de segurança. A API já mandava os dela, mas eles só valem para o que a API responde. As páginas vêm direto do front.
+- **Não anuncia mais a tecnologia:** saiu o `X-Powered-By`.
+- **Headers novos em todas as páginas:** o navegador não tenta adivinhar o tipo de arquivo (`nosniff`). O site só pode ser aberto dentro de uma moldura da própria loja (`X-Frame-Options`), contra golpe de clique por cima. Links para fora levam só o domínio, nunca o caminho da página (`Referrer-Policy`). Sempre HTTPS por 1 ano (`Strict-Transport-Security`).
+- **Câmera e localização só para o próprio site** (`Permissions-Policy`): o leitor de código de barras do PDV e do estoque e a trava de local da comanda continuam funcionando. Microfone, pagamento pelo navegador e USB ficam desligados.
+- **Ficou para depois:** a política de conteúdo (CSP) das páginas. Ela precisa ser testada antes em modo só-aviso, por causa do QR do Pix, das fontes e das fotos das cartas.
+- Nada muda na tela.
+
 ## [v1.105.3] — 2026-12-01
 
 ### Relatório de clientes (PDF): o gasto soma todas as compras do cliente
