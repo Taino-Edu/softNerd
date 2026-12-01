@@ -59,10 +59,10 @@
 
 | Método | Rota | Quem | Ação (linha) | Função no front | Telas |
 |---|---|---|---|---|---|
-| GET | `/api/analytics/clientes` | AdminOnly | `GetClienteInsights` (191) | `analyticsApi.clientes` | `app/admin/relatorios/page.tsx`<br>`app/admin/usuarios/page.tsx`<br>`components/admin/TopClientes.tsx` |
+| GET | `/api/analytics/clientes` | AdminOnly | `GetClienteInsights` (193) | `analyticsApi.clientes` | `app/admin/relatorios/page.tsx`<br>`app/admin/usuarios/page.tsx`<br>`components/admin/TopClientes.tsx` |
 | GET | `/api/analytics/dashboard` | AdminOnly | `GetDashboard` (46) | — | — |
-| GET | `/api/analytics/extrato` | AdminOnly | `Extrato` (788) | `analyticsApi.extrato` | `app/admin/financeiro/page.tsx` |
-| GET | `/api/analytics/financeiro` | AdminOnly | `GetFinanceiro` (371) | `analyticsApi.financeiro` | `app/admin/dashboard/page.tsx`<br>`app/admin/financeiro/page.tsx`<br>`app/admin/relatorios/page.tsx` |
+| GET | `/api/analytics/extrato` | AdminOnly | `Extrato` (791) | `analyticsApi.extrato` | `app/admin/financeiro/page.tsx` |
+| GET | `/api/analytics/financeiro` | AdminOnly | `GetFinanceiro` (374) | `analyticsApi.financeiro` | `app/admin/dashboard/page.tsx`<br>`app/admin/financeiro/page.tsx`<br>`app/admin/relatorios/page.tsx` |
 
 ## Announcement
 

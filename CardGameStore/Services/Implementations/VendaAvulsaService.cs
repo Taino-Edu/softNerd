@@ -822,20 +822,48 @@ public class VendaAvulsaService : IVendaAvulsaService
                 v.PaymentMethod,
                 v.SecondPaymentMethod,
                 v.SecondPaymentAmountInCents,
+                v.Origem,
+                v.ProductIsPreVenda,
             })
             .ToListAsync();
 
+        return AgregarPorCliente(
+            vendas.Select(v => new LinhaVendaCliente(
+                v.UserId!.Value, v.SoldAt, v.TotalInCents,
+                v.PaymentMethod, v.SecondPaymentMethod, v.SecondPaymentAmountInCents,
+                v.Origem, v.ProductIsPreVenda)),
+            temFiltroForma ? formaPagamento : null);
+    }
+
+    /// <summary>O que a agregação por cliente precisa de cada venda (projeção do Mongo).</summary>
+    internal sealed record LinhaVendaCliente(
+        Guid UserId, DateTime SoldAt, int TotalInCents,
+        string? PaymentMethod, string? SecondPaymentMethod, int SecondPaymentAmountInCents,
+        string? Origem, bool ProductIsPreVenda);
+
+    /// <summary>
+    /// Soma as vendas de cada cliente e separa por origem — balcão (PDV), pedido do site
+    /// e pré-venda —, com a mesma regra do Financeiro (<c>Origem == "Reserva"</c> é site;
+    /// dentro dele, <c>ProductIsPreVenda</c> separa a pré-venda). Sem isso o relatório de
+    /// clientes não dava pra conferir de onde vinha o gasto de cada um.
+    /// </summary>
+    internal static IReadOnlyList<VendaAvulsaClienteAgregadoDto> AgregarPorCliente(
+        IEnumerable<LinhaVendaCliente> vendas, string? formaPagamento)
+    {
+        long Valor(LinhaVendaCliente v) => ValorNaForma(
+            v.PaymentMethod, v.SecondPaymentMethod, v.TotalInCents, v.SecondPaymentAmountInCents, formaPagamento);
+
         return vendas
-            .GroupBy(v => v.UserId!.Value)
+            .GroupBy(v => v.UserId)
             .Select(g => new VendaAvulsaClienteAgregadoDto
             {
-                UserId       = g.Key,
-                Compras      = g.Count(),
-                GastoCents   = g.Sum(v => ValorNaForma(
-                    v.PaymentMethod, v.SecondPaymentMethod,
-                    v.TotalInCents, v.SecondPaymentAmountInCents,
-                    temFiltroForma ? formaPagamento : null)),
-                UltimaCompra = g.Max(v => v.SoldAt),
+                UserId        = g.Key,
+                Compras       = g.Count(),
+                GastoCents    = g.Sum(Valor),
+                BalcaoCents   = g.Where(v => v.Origem != "Reserva").Sum(Valor),
+                SiteCents     = g.Where(v => v.Origem == "Reserva" && !v.ProductIsPreVenda).Sum(Valor),
+                PreVendaCents = g.Where(v => v.Origem == "Reserva" &&  v.ProductIsPreVenda).Sum(Valor),
+                UltimaCompra  = g.Max(v => v.SoldAt),
             })
             .ToList();
     }

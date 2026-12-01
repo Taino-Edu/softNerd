@@ -167,6 +167,11 @@ public class VendaAvulsaClienteAgregadoDto
     /// <summary>Já com o split alocado: numa venda filtrada por forma, entra só a parte
     /// paga naquela forma, não o total da venda.</summary>
     public long     GastoCents   { get; set; }
+    /// <summary>Parte do GastoCents por origem: balcão (PDV), pedido do site e pré-venda.
+    /// Os três somam o GastoCents.</summary>
+    public long     BalcaoCents   { get; set; }
+    public long     SiteCents     { get; set; }
+    public long     PreVendaCents { get; set; }
     public DateTime UltimaCompra { get; set; }
 }
 

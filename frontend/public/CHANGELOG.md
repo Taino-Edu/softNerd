@@ -1,5 +1,14 @@
 # Changelog — Santuário Nerd
 
+## [v1.105.3] — 2026-12-01
+
+### Relatório de clientes (PDF): o gasto soma todas as compras do cliente
+O Maikon viu que o relatório de clientes não somava todas as compras: só o Paulo parecia certo, e os outros clientes mostravam a compra mais recente na data, mas não no gasto.
+- **O que acontecia:** o PDF somava só **comandas**. Compra no balcão (PDV) com o cliente escolhido, pedido do site e pré-venda ficavam de fora do gasto, mas entravam na "última compra". Por isso a data aparecia certa e o valor não. Quem compra quase só em comanda, como o Paulo, já aparecia certo.
+- **Agora** o gasto soma comanda, balcão, pedidos do site e pré-venda já pagos. O PDF mostra quanto veio de cada um (colunas e cartões **Comandas, Balcão, Site e Pré-venda**), e as quatro somam o Gasto Total.
+- **Continua de fora:** estornos e venda de balcão feita sem escolher o cliente (não tem a quem somar).
+- Em **Análises de Clientes** e no **Top Clientes** do painel, a caixa "Incluir vendas do caixa" passa a se chamar "Incluir balcão (PDV), site e pré-venda", que é o que ela sempre somou.
+
 ## [v1.105.2] — 2026-12-01
 
 ### Relatório financeiro (PDF): pedidos do site e pré-venda aparecem na origem da receita
