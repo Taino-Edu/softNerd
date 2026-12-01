@@ -26,7 +26,7 @@ campeonatos com torneio suíço ao vivo (telão + celular), Liga Mensal e app An
 | Front | **Next.js 15.5**, React 19, TypeScript 5.9, Tailwind 3.4 |
 | App | **Flutter** (Android), Riverpod, Dio |
 | Infra | Docker Compose numa VPS, **Nginx 1.30.6**, Cloudflare, GitHub Actions (CI, CodeQL, deploy sem queda) |
-| Testes | xUnit (624 testes), CI com Postgres real e carga, Playwright |
+| Testes | xUnit (762 testes), CI com Postgres real e carga, Playwright |
 
 Dependências e versões completas: `CardGameStore/CardGameStore.csproj`, `frontend/package.json`, `mobile/pubspec.yaml`.
 

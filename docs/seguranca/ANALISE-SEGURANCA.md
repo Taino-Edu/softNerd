@@ -1,7 +1,8 @@
 # Análise de segurança — Santuário Nerd
 
-> Feita em **11/11/2026** sobre o código do `main` (v1.86.0), a configuração de produção do repositório
-> (`deploy/`), os alertas abertos do GitHub (CodeQL e Dependabot) e uma revisão manual das rotas públicas.
+> Feita em **11/11/2026** sobre o código do `main` (v1.86.0) e **revista em 01/12/2026** (v1.104.1: rotas novas,
+> comanda pela conta, alertas do GitHub). Base: a configuração de produção do repositório (`deploy/`), os alertas
+> abertos do GitHub (CodeQL e Dependabot) e uma revisão manual das rotas públicas.
 > Não inclui teste de invasão na produção. O repositório é **público**: falha ainda aberta e explorável
 > não se descreve aqui em detalhe antes de corrigida.
 
@@ -12,8 +13,8 @@
 | Crítica | 1 (S-01) | 0 |
 | Alta | 0 | 1, mitigado (S-03) |
 | Média | 1 (S-02) | 2 (S-04, S-05) |
-| Baixa | 0 | 9 |
-| Informativa | 0 | 4 |
+| Baixa | 0 | 10 |
+| Informativa | 0 | 5 |
 
 A base é boa. Sessão em cookie HttpOnly, senha com BCrypt e bloqueio por conta, perfis com permissão
 por rota, limite de requisições por IP/usuário, origem escondida atrás da Cloudflare com firewall, bancos
@@ -30,8 +31,8 @@ da mesa já tinha. Ele foi corrigido na v1.104.1. Os demais itens abertos são d
 | Superfície exposta | `deploy/docker-compose.prod.yml`, `deploy/nginx/*.conf`, `deploy/firewall-cloudflare.sh` |
 | Autenticação e sessão | `Program.cs` (JWT, cookies, políticas), `AuthController`, `AuthService`, `ProtecaoLogin` |
 | Autorização | políticas `AdminOnly`/`OwnerOnly`/`CustomerOrAdmin`, `OperatorPermissionMiddleware`, checagem de dono nas rotas com ID (marketplace, comanda, reservas) |
-| Rotas públicas | as 36 rotas sem login (lista em [../arquitetura/MAPA-ENDPOINTS-E-TOQUE.md](../arquitetura/MAPA-ENDPOINTS-E-TOQUE.md#14-superfície-pública-as-36-rotas-sem-login)) |
-| Dependências e código | alertas abertos do Dependabot e do CodeQL em 11/11/2026 |
+| Rotas públicas | as 38 rotas sem login (lista em [../arquitetura/MAPA-ENDPOINTS-E-TOQUE.md](../arquitetura/MAPA-ENDPOINTS-E-TOQUE.md#14-superfície-pública-as-38-rotas-sem-login)) |
+| Dependências e código | alertas abertos do Dependabot e do CodeQL, conferidos de novo em 01/12/2026 |
 | Dados pessoais | o que é guardado, o que vai para terceiros, o que aparece em log |
 
 Severidade = impacto × facilidade de explorar no cenário real da loja.
@@ -44,10 +45,10 @@ Severidade = impacto × facilidade de explorar no cenário real da loja.
 flowchart LR
     net(["Internet"]) --> cf["Cloudflare<br/>TLS, proxy"]
     cf --> ng["nginx :80/:443<br/>(firewall: só Cloudflare)"]
-    ng --> fe["Next.js — 61 telas"]
-    ng --> api["API — 36 rotas públicas<br/>+ 221 com login<br/>+ 2 hubs + /health"]
+    ng --> fe["Next.js — 63 telas"]
+    ng --> api["API — 38 rotas públicas<br/>+ 242 com login<br/>+ 2 hubs + /health"]
     net --> ssh["SSH :22<br/>só chave"]
-    api --> ext["Saída: Inter (mTLS), Resend,<br/>Gemini, APIs de cartas, Web Push"]
+    api --> ext["Saída: Inter (mTLS), Resend,<br/>Gemini, APIs de cartas e tcgcsv,<br/>cotação (Banco Central, AwesomeAPI), Web Push"]
 ```
 
 | Porta / caminho | Exposto a | Proteção |
@@ -108,13 +109,15 @@ flowchart LR
 #### S-03 · Alta (mitigada) · Next.js 15.5.27 com alertas críticos/altos
 - Dependabot #111 (GHSA-2464-fhr4-w9xw, **crítica**): execução remota no otimizador de imagens com SVG.
   Dependabot #110 (GHSA-p3m5-59mp-jv5r, alta): negação de serviço em Server Actions. Abertos desde 23/10.
+  Em 01/12 havia também três médios, corrigidos na 15.5.29 (resposta trocada entre clientes, SVG no
+  otimizador e cookie HttpOnly em rota Edge); os três dependem do otimizador ou de rota Edge, que o site não usa.
 - **Por que está mitigado:** `/_next/image` responde 404 no nginx e o otimizador está desligado
   (`images.unoptimized`). O front não usa Server Actions (não há `'use server'`).
-- **Ação:** subir para `next@15.5.28` e rever o `overrides.next.postcss`. As camadas extras continuam.
+- **Ação:** subir para `next@15.5.29` (fecha os cinco) e rever o `overrides.next.postcss`. As camadas extras continuam.
 
 #### S-04 · Média · `follow-redirects` 1.16.1 (via axios)
-- Dependabot #113 (GHSA-mrwp-f3q8-3g9p): cabeçalhos sensíveis podem seguir redirecionamento. Só afeta
-  chamadas feitas pelo Node (renderização no servidor e scripts), não o navegador.
+- Dependabot #113 (GHSA-mrwp-f3q8-3g9p; o GitHub classifica como alta): cabeçalhos sensíveis podem seguir
+  redirecionamento. Só afeta chamadas feitas pelo Node (renderização no servidor e scripts), não o navegador.
 - **Ação:** `npm update follow-redirects` (corrigido na 1.16.2).
 
 #### S-05 · Média · Assistente IA manda dados pessoais ao Google Gemini
@@ -171,12 +174,29 @@ flowchart LR
 - **Ação:** publicar só no loopback (`"127.0.0.1:5434:5432"`, `"127.0.0.1:27017:27017"`).
 
 #### S-14 · Baixa · Alertas do CodeQL em aberto
-- 52 × `cs/log-forging` e 4 × `cs/exposure-of-sensitive-information` (logs com dado vindo do usuário ou e-mail).
+- 51 × `cs/log-forging` e 4 × `cs/exposure-of-sensitive-information` (contagem de 01/12) (logs com dado vindo do usuário ou e-mail).
 - 3 × `js/xss-through-dom` (`SpriteDeck`, `ImageUpload`, prévia da mensageria): `src` de `<img>` com URL
   vinda de serviço externo ou digitada pelo admin. O navegador não executa `javascript:` em `img src`, então é
   provável falso positivo. Mesmo assim, aceitar só `https:`/`blob:` fecha o alerta.
 - 1 × `js/file-system-race` em `frontend/scripts/patch-next.js` (só roda no build).
 - **Ação:** triagem: corrigir ou fechar com justificativa no GitHub.
+
+#### S-19 · Baixa · Comanda pela conta abre de qualquer lugar enquanto a trava estiver desligada
+- Desde a v1.101.0 (chave `comanda-pela-conta`, ligada) o cliente abre a comanda pela própria conta, sem o QR
+  da mesa. Cada item lançado já baixa o estoque, então quem tem conta pode segurar estoque de casa. A trava
+  "Só abre na loja" (raio de 50 a 5000 m, em Configurações) existe, mas começa **desligada**, e a posição vem
+  do celular: dá para falsificar. A posição não é gravada nem vai para o log.
+- **Mitigação atual:** a comanda aparece no Painel Geral com o nome do cliente e a loja pode cancelar
+  (o estoque volta).
+- **Ação:** ligar a trava com o lugar da loja marcado. Se houver abuso, limitar quantos itens uma comanda aberta
+  pela conta pode lançar antes de a loja confirmar.
+
+#### S-20 · Informativa · `GET /api/site-config` devolve a configuração inteira
+- A rota é pública e devolve a entidade `SiteConfig` toda, incluindo a configuração da trava de local
+  (ligada ou não, coordenadas da loja e raio). O endereço da loja já é público, então o vazamento é pequeno,
+  mas conta para quem quer saber se a trava está desligada.
+- **Ação:** devolver um DTO público só com textos, cores e ícones; a trava já tem rota própria do painel
+  (`/api/site-config/trava-local`).
 
 #### S-15 · Informativa · Bloqueio por conta pode ser usado para travar um cliente
 - Quem sabe o CPF de alguém pode errar o WhatsApp 5 vezes e travar o QR Code e o primeiro acesso dessa
@@ -201,9 +221,9 @@ flowchart LR
 | Categoria | Exemplo no sistema | Controles | Achados |
 |---|---|---|---|
 | **S**poofing (fingir ser outro) | entrar na conta de alguém | senha + bloqueio, conferência de WhatsApp/CPF, Google | S-01 ✅, S-15 |
-| **T**ampering (alterar dados) | mudar preço, estoque, resultado de partida | preço do banco, permissão por rota, um resultado por partida, trigger de auditoria de estoque | — |
+| **T**ampering (alterar dados) | mudar preço, estoque, resultado de partida | preço do banco, permissão por rota, um resultado por partida, trigger de auditoria de estoque | S-19 |
 | **R**epudiation (negar o que fez) | operador nega estorno | `audit_logs` sem rota de apagar, `EstornadaPorAdminId`, `AbertoPorAdminId` | — |
-| **I**nformation disclosure (vazar) | CPF, WhatsApp, dívidas | telas públicas só com nome/Pokémon, IP em hash, e-mail mascarado no log | S-02 ✅, S-05, S-06, S-09 |
+| **I**nformation disclosure (vazar) | CPF, WhatsApp, dívidas | telas públicas só com nome/Pokémon, IP em hash, e-mail mascarado no log | S-02 ✅, S-05, S-06, S-09, S-20 |
 | **D**enial of service (derrubar) | rajada de pedidos, torneio lotado | limites por IP/usuário, timeout de 30 s, Cloudflare, troca sem queda | S-03 (mitigado), S-08 |
 | **E**levation of privilege (subir de nível) | operador virar dono | `OwnerOnly`, mapa de permissões testado, QR Code nunca abre conta da equipe | S-01 ✅ |
 
@@ -213,7 +233,8 @@ flowchart LR
 
 | Dado | Onde fica | Quem vê | Sai do sistema? |
 |---|---|---|---|
-| Nome, CPF, WhatsApp, e-mail | `users` | dono/operador; o próprio titular | E-mail para o Resend (envio) |
+| Nome, CPF, WhatsApp, e-mail | `users` | dono/operador; o próprio titular | E-mail para o Resend (envio, inclusive comprovante de compra e de inscrição, que o titular pode desligar) |
+| Posição do celular | não fica: só mede a distância até a loja na hora de abrir a comanda pela conta | — | não |
 | Dívida do crediário | `crediarios`, `crediario_lancamentos` | dono; o titular | **Gemini** (nome + valor) — S-05 |
 | Pagamento Pix | `pix_cobrancas` | dono | Banco Inter |
 | IP | só hash com sal (`audit_logs`, `cookie_consents`) | — | não |
@@ -230,10 +251,11 @@ botão na Minha Conta (BACKLOG item 6).
 
 | Prioridade | Item | Esforço |
 |---|---|---|
-| 1 | Merge da correção S-01/S-02 ([#165](https://github.com/Taino-Edu/softNerd/pull/165)) | feito, falta o merge |
-| 2 | S-03 + S-04: atualizar `next` (15.5.28) e `follow-redirects` | pequeno |
+| 1 | Correção S-01/S-02 ([#165](https://github.com/Taino-Edu/softNerd/pull/165)) | **feito**: no `main` desde 01/12 (v1.104.1) |
+| 2 | S-03 + S-04: atualizar `next` (15.5.29) e `follow-redirects` (1.16.2) | pequeno |
 | 3 | S-05: tirar nomes do contexto do Gemini e citar na política de privacidade | pequeno |
-| 4 | S-06, S-07, S-08, S-09, S-11: ajustes pontuais no back/front | pequeno, um PR |
+| 4 | S-06, S-07, S-08, S-09, S-11, S-20: ajustes pontuais no back/front | pequeno, um PR |
+| 4b | S-19: ligar a trava de local da comanda pela conta | configuração, sem código |
 | 5 | S-10 e S-12: cabeçalhos no nginx/Cloudflare | pequeno, conferir na produção |
 | 6 | S-13: bancos de dev só no loopback | trivial |
 | 7 | S-14: triagem dos alertas do CodeQL | médio |

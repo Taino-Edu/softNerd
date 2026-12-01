@@ -1,7 +1,7 @@
 # Elicitação de requisitos — Santuário Nerd
 
-> Levantamento consolidado em **11/11/2026** a partir do que foi pedido, observado e entregue desde a
-> v1.0.0 (01/03/2026). São 158 versões no [CHANGELOG](../../frontend/public/CHANGELOG.md), cada uma uma
+> Levantamento consolidado em **11/11/2026** e atualizado em **01/12/2026** (v1.104.1) a partir do que foi pedido,
+> observado e entregue desde a v1.0.0 (01/03/2026). São 188 versões no [CHANGELOG](../../frontend/public/CHANGELOG.md), cada uma uma
 > rodada de validação com a loja. O status de cada requisito foi conferido no código do `main`.
 > Pedidos que ainda não saíram do papel ficam no [BACKLOG](../planejamento/BACKLOG.md).
 
@@ -83,15 +83,17 @@ Status: ✅ no ar · 🔸 parcial · ⏳ pendente.
 | RF10 | Buscar cartas (imagem, preço de mercado) em APIs externas, com cache | S | ✅ | `/admin/cartas` · `/api/tcg` |
 | RF11 | Sacola no site com pedido único; pré-venda sem estoque entra em fila de espera | M | ✅ | `/cliente/reserva/carrinho` · `/api/reservations` |
 | RF12 | O dono homologa a entrega do pedido; cancelar pedido não pago derruba o Pix | M | ✅ | `/admin/reservas` |
-| RF13 | Mercado de cartas: só o dono anuncia; o cliente marca interesse | C | ✅ | `/cliente/mercado` · `/api/marketplace` |
+| RF13 | Mercado de cartas: só o dono anuncia; a carta avulsa vira produto que o cliente reserva e paga como os outros (v1.91.0) | C | ✅ | `/cliente/mercado` · `/api/marketplace`, `/api/product/cartas` |
+| RF13a | Preço de referência das cartas e dos lacrados em reais, pelo catálogo do TCGplayer (tcgcsv) e o dólar comercial do momento; ajuste diário do preço de venda pela regra do dono | S | ✅ (v1.92.0–v1.95.0) | `/admin/cartas`, `/admin/estoque` · `/api/product/catalogo-cartas/*`, `PrecoCartasBackgroundService` |
 | RF14 | Anúncios na home e aparência do site (nome, textos, cores) editáveis pelo painel | S | ✅ | `/admin/anuncios`, `/admin/site` |
 
 ### 5.3 Venda e caixa
 
 | ID | Requisito | Prior. | Status | Onde está |
 |---|---|---|---|---|
-| RF15 | PDV com Pix, dinheiro (com troco), crédito, débito, crediário, pontos e cashback; pagamento dividido; desconto em % ou R$ | M | ✅ | `/admin/venda-avulsa` · `PaymentMethod.Catalogo` |
+| RF15 | PDV com Pix (QR na hora de cobrar, v1.103.0), dinheiro (com troco), crédito, débito, crediário, pontos e cashback; pagamento dividido; desconto em % ou R$ | M | ✅ | `/admin/venda-avulsa` (`PdvVenda`) · `PaymentMethod.Catalogo`, `/api/venda-avulsa/pix` |
 | RF16 | Comandas de mesa ao vivo: adicionar, editar, fechar, cancelar e estornar | M | ✅ | `/admin/dashboard` · `ComandaHub` |
+| RF16a | O cliente abre a comanda pela própria conta, sem o QR da mesa; trava opcional "Só abre na loja" por raio | S | ✅ (v1.101.0, chave `comanda-pela-conta`) | `/cliente` · `/api/comanda/abrir-pela-conta`, `/api/site-config/trava-local` |
 | RF17 | Cobrança Pix pelo Banco Inter (comanda, crediário, inscrição, pedido) com confirmação automática | M | ✅ | `InterSyncService`, `PixReconciliationService` |
 | RF18 | Imprimir a conferência dos itens (80 mm, 58 mm ou A4), sem valor fiscal | S | ✅ | `ConferenciaButton` |
 | RF19 | Pontos e cashback do cliente usados como forma de pagamento | S | ✅ | comanda e PDV |
@@ -115,7 +117,7 @@ Status: ✅ no ar · 🔸 parcial · ⏳ pendente.
 |---|---|---|---|---|
 | RF28 | Campeonatos com vagas, inscrição (Pix opcional), pré-inscrição, fila de espera e colocação final | M | ✅ | `/admin/campeonatos` · `/api/championship` |
 | RF29 | Liguinha em formato suíço: código de entrada, check-in, deck, mesas, resultado pelo celular, telão e relógio | M | ✅ | `/liga/jogar`, `/liga/torneio/[id]` · `TorneioHub` |
-| RF30 | Liga Mensal: ranking por mês (10/7/5/3/1 por colocação), com etapas jogadas fora lançadas à mão | M | ✅ | `/liga` · `LigaMensalService` |
+| RF30 | Liga Mensal: ranking por mês (pontos por colocação, ver RN08), com etapas jogadas fora lançadas à mão | M | ✅ | `/liga` · `LigaMensalService` |
 | RF31 | Decks do jogador | C | ✅ | `/cliente/decks` |
 | RF32 | Aplicativo Android da Liga: login, meus torneios, minha mesa, ranking | M (PIM) | 🔸 falta tempo real e notificação | `mobile/` |
 | RF33 | Check-in no torneio por QR Code | C | ⏳ esperando prints de referência | BACKLOG |
@@ -126,7 +128,8 @@ Status: ✅ no ar · 🔸 parcial · ⏳ pendente.
 |---|---|---|---|---|
 | RF34 | Ver compras, comandas, dívida, pontos e pedidos | M | ✅ | `/cliente`, `/cliente/perfil` |
 | RF35 | Escolher um Pokémon preferido (avatar) e ter um perfil público | C | ✅ | `/perfil/[id]` |
-| RF36 | Receber avisos no sininho e por push no celular | S | ✅ (web) | `NotificationBell`, `/api/push` |
+| RF36 | Receber avisos no sininho e por push no celular, inclusive pedido pago e pedido cancelado pela loja (v1.97.0) | S | ✅ (web) | `NotificationBell`, `/api/push`, `AvisoAoCliente` |
+| RF36a | Receber por e-mail o comprovante de compra e o de inscrição em campeonato, podendo desligar | S | ✅ (v1.98.0, v1.99.0) | `ComprovanteDeCompra`, `EmailDaInscricao` |
 
 ### 5.7 Administração e operação
 
@@ -157,7 +160,7 @@ Status: ✅ no ar · 🔸 parcial · ⏳ pendente.
 | RNF11 | Acessibilidade | Libras, tema claro/escuro com contraste, respeito a "reduzir movimento" | VLibras; bloco `html.light` do `globals.css` |
 | RNF12 | Correção | Datas "do dia" sempre no fuso de Brasília | `Common/Brasilia.cs`, `lib/format.ts` |
 | RNF13 | Manutenibilidade | Regra no serviço, controller só HTTP; mapa do código gerado | `docs/mapa/`; CI falha se o mapa estiver velho |
-| RNF14 | Qualidade | Testes automáticos em todo PR | 624 testes de unidade + API num Postgres real + CodeQL |
+| RNF14 | Qualidade | Testes automáticos em todo PR | 762 testes de unidade + API num Postgres real + CodeQL |
 | RNF15 | Reversibilidade | Mudança grande tem volta sem deploy | chave em `Configuration/Funcionalidades.cs` |
 | RNF16 | Privacidade | Dados mínimos em telas públicas e em logs | telão só com nome/Pokémon; IP em hash; e-mail mascarado |
 | RNF17 | Portabilidade | Rodar em contêiner; desenvolvimento sem Docker | Docker Compose em produção; SQLite no desenvolvimento |
@@ -173,7 +176,7 @@ Status: ✅ no ar · 🔸 parcial · ⏳ pendente.
 | RN05 | Somar compra no crediário não renova o prazo; vencimento escolhido vale até 23:59:59 de Brasília |
 | RN06 | Pontos aplicados uma vez por comanda, antes de fechar |
 | RN07 | QR Code da mesa e primeiro acesso nunca entram em conta com senha, Google ou da equipe |
-| RN08 | Liga Mensal: 1º = 10, 2º = 7, 3º = 5, 4º = 3, demais = 1 ponto; o mês é o de Brasília; uma linha por jogador |
+| RN08 | Liga Mensal: desde novembro/2026, 1º = 11, 2º = 8, 3º = 6, 4º = 4, demais = 1 (o ponto de participação vale para todos); antes, 10/7/5/3/1. Empate: mais etapas jogadas, depois mais etapas vencidas. O mês é o de Brasília; uma linha por jogador |
 | RN09 | Visita do cliente = dia (Brasília) com comanda fechada ou compra no PDV |
 | RN10 | Fila de espera de pré-venda avisa todos de uma vez quando chega estoque |
 | RN11 | Comanda: Aberta → Em andamento → Fechada, Cancelada ou Estornada (estornada ≠ cancelada) |
@@ -208,7 +211,7 @@ com comanda aberta no campeonato sumiu depois da v1.84.1.
 
 | Como | O que cobre |
 |---|---|
-| Testes de unidade (624) | regras de negócio (RN01–RN11), login e permissões |
+| Testes de unidade (762) | regras de negócio (RN01–RN11), login e permissões |
 | CI com Postgres real, smoke e carga | RNF04, RNF06, SQL de inicialização |
 | Robô de smoke e Vigia em produção | RNF07, RF37 |
 | Uso do dono em produção a cada versão | aceite dos RF; quando algo não serve, volta como pedido novo no BACKLOG |

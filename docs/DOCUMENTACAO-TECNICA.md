@@ -1,6 +1,6 @@
 # softNerd — Documentação técnica
 
-> Referência para quem vai rodar ou mexer no sistema. Conferida contra o código em **11/11/2026**.
+> Referência para quem vai rodar ou mexer no sistema. Conferida contra o código em **01/12/2026** (v1.104.1).
 > O que mudou em cada versão fica no [CHANGELOG](../frontend/public/CHANGELOG.md). Listas que mudam toda
 > semana (endpoints, telas, componentes, tabelas) **não** são copiadas aqui: são geradas do código em
 > [mapa/](mapa/README.md) (`python scripts/gerar-mapa.py`).
@@ -47,10 +47,10 @@ softNerd/
 │   ├── Configuration/             # ServicosDaLoja.cs (injeção), Funcionalidades.cs (chaves), Settings.cs
 │   ├── Data/                      # AppDbContext, InicializacaoBanco.cs, Inicializacao/*.sql
 │   └── Program.cs                 # autenticação, limites, CORS, pipeline
-├── frontend/                      # Next.js 15 — app/ (61 telas), components/, lib/api/ (um arquivo por assunto)
+├── frontend/                      # Next.js 15 — app/ (63 telas), components/, lib/api/ (um arquivo por assunto)
 ├── mobile/                        # app Android da Liga (Flutter)
 ├── tests/
-│   ├── unit/CardGameStore.Tests/  # 624 testes de unidade
+│   ├── unit/CardGameStore.Tests/  # 762 testes de unidade
 │   ├── api/*.http                 # chamadas de exemplo (REST Client)
 │   └── sql/                       # teste das procedures/triggers (roda no CI, Postgres real)
 ├── deploy/                        # compose de produção, nginx, update/rollout/backup, firewall
@@ -92,7 +92,7 @@ cd frontend && npm ci && npm run dev
 
 - **Sem migrations.** `EnsureCreated` + `CardGameStore/Data/Inicializacao/postgres.sql` (e `sqlite.sql`), que
   rodam em **todo** startup e precisam ser idempotentes. Passo a passo em [mapa/README.md](mapa/README.md#banco-de-dados-tabela-ou-coluna-nova).
-- 37 tabelas no PostgreSQL ([mapa/BACKEND.md](mapa/BACKEND.md)) + `estoque_movimentos` (criada pelo SQL).
+- 38 tabelas no PostgreSQL ([mapa/BACKEND.md](mapa/BACKEND.md)) + `estoque_movimentos` (criada pelo SQL).
 - **Triggers:** `updated_at` em 12 tabelas; auditoria de estoque. **Funções:** `fn_estoque_baixo`,
   `fn_fechamento_comandas`, `fn_saldo_crediario`. **Procedure:** `pr_manutencao_banco`. Expostas em
   `/api/relatorios/banco/*` (501 no SQLite). Reverter: `scripts/reverter-procedures-triggers.sql`.
@@ -114,9 +114,11 @@ cd frontend && npm ci && npm run dev
 | Serviço | Para quê | Configuração |
 |---|---|---|
 | Banco Inter (API Banking) | cobranças Pix, OAuth2 + mTLS; robô confere a cada 5 min | certificado em `deploy/certs/inter/`; Client ID/Secret em `/admin/integracoes` (cifrados) |
-| Resend (SMTP) | e-mails de senha, LGPD, avisos | `SMTP_*` |
+| Resend (SMTP) | e-mails de senha, LGPD, avisos, comprovante de compra e de inscrição | `SMTP_*` |
 | Google Gemini (`gemini-2.5-flash`) | assistente do painel | `GEMINI_API_KEY` |
 | Pokémon TCG, Scryfall, Riftcodex, Scrydex, Riot | dados e preços de cartas | `POKEMON_API_KEY`, `RIOT_API_KEY` (opcionais) |
+| tcgcsv.com (espelho do TCGplayer) | catálogo e preço de referência das cartas e lacrados; robô diário `PrecoCartasBackgroundService` | sem chave |
+| Banco Central (PTAX) e AwesomeAPI | cotação do dólar para o preço de referência em reais | sem chave |
 | Web Push (VAPID) | notificação no navegador | `VAPID_*` (gerar: `dotnet run --project CardGameStore -- gen-vapid`) |
 | Google Identity | Entrar com Google | `GOOGLE_CLIENT_ID` (vazio = botão escondido) |
 
@@ -146,7 +148,7 @@ no container pelo `deploy/docker-compose.prod.yml`. Só valem as que o compose r
 ## 9. Testes
 
 ```bash
-dotnet test tests/unit/CardGameStore.Tests        # 624 testes (SQLite em memória)
+dotnet test tests/unit/CardGameStore.Tests        # 762 testes (SQLite em memória)
 npx tsc --noEmit -p frontend                      # tipos do front
 cd frontend && npx playwright test                # ponta a ponta (poucos cenários)
 python scripts/carga-liguinha.py --jogadores 32   # carga da liguinha (só localhost)

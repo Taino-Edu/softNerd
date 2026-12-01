@@ -196,7 +196,9 @@ no `ChampionshipController`; rodadas e partidas ficam em `Services/Liga/` (`Suic
 
 ### Liga Mensal
 - Regra em `Services/Liga/LigaMensalService.cs` (controller só recebe e responde); testes em `LigaMensalServiceTests`.
-- Pontos 10/7/5/3/1 por `Placement`; o mês é o de Brasília. A liguinha soma sozinha ao encerrar
+- Pontos por `Placement` em `Services/Liga/RegraDePontosLiga.cs`: 11/8/6/4/1 desde novembro/2026 (chave
+  `liga-ponto-participacao`; desligada, volta 10/7/5/3/1 em todos os meses); desempate por etapas jogadas e
+  depois etapas vencidas. O mês é o de Brasília. A liguinha soma sozinha ao encerrar
   (teste `TorneioEncerrado_SomaNaLigaMensal_ComOsPontosDaColocacao`).
 - Uma linha **por jogador** (id), não por nome; lançamento manual entra no jogador de mesmo nome só se houver um.
   Chave `liga-mensal-por-jogador` (fallback: o cálculo antigo por nome).

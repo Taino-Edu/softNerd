@@ -1,6 +1,6 @@
 # Diagramas — Santuário Nerd
 
-> Conferido contra o código do `main` em **11/11/2026**. Os diagramas estão em Mermaid: o GitHub
+> Conferido contra o código do `main` em **01/12/2026** (v1.104.1). Os diagramas estão em Mermaid: o GitHub
 > e o VS Code (com a extensão de Markdown) os mostram como desenho. Para levar ao trabalho escrito,
 > abra em <https://mermaid.live> e exporte em PNG/SVG.
 
@@ -10,7 +10,7 @@
 | 2 | [Implantação e rede](#2-implantação-e-rede) | Onde cada parte roda, portas e caminho de um pedido |
 | 3 | [Camadas da API](#3-camadas-da-api) | Como o código do back-end está organizado |
 | 4 | [Pedido do site → Pix → venda](#4-pedido-do-site--pix--venda) | O fluxo de dinheiro mais importante |
-| 5 | [Comanda pela mesa (QR Code)](#5-comanda-pela-mesa-qr-code) | Login rápido e tempo real |
+| 5 | [Comanda pela mesa (QR Code) ou pela conta](#5-comanda-pela-mesa-qr-code-ou-pela-conta) | Login rápido e tempo real |
 | 6 | [Login e renovação de sessão](#6-login-e-renovação-de-sessão) | Cookies HttpOnly e refresh token |
 | 7 | [Primeiro acesso pelo CPF](#7-primeiro-acesso-pelo-cpf) | Ativação de conta de quem comprou no balcão |
 | 8 | [Rodada da Liguinha](#8-rodada-da-liguinha) | Torneio suíço com telão e celulares |
@@ -37,7 +37,8 @@ flowchart LR
     inter[["Banco Inter<br/>Pix, OAuth2 + mTLS"]]
     resend[["Resend<br/>e-mail transacional"]]
     gemini[["Google Gemini<br/>assistente do painel"]]
-    tcg[["APIs de cartas<br/>Pokémon TCG, Scryfall, Riftcodex..."]]
+    tcg[["APIs de cartas e preços<br/>Pokémon TCG, Scryfall, tcgcsv..."]]
+    cotacao[["Cotação do dólar<br/>Banco Central (PTAX), AwesomeAPI"]]
     google[["Google<br/>Entrar com Google"]]
     push[["Serviços de push<br/>dos navegadores"]]
     drive[["Google Drive<br/>backup criptografado"]]
@@ -52,6 +53,7 @@ flowchart LR
     api --> resend
     api --> gemini
     api --> tcg
+    api --> cotacao
     api --> google
     api --> push
     api -. "backup.sh (VPS)" .-> drive
@@ -167,7 +169,7 @@ sequenceDiagram
     R->>DB: Baixa a cobrança (PixReconciliationService)
     R->>A: PedidoVendaService: vira venda
     A->>DB: Baixa estoque, grava venda_avulsa_id na reserva
-    A-->>C: Notificação (sininho / push)
+    A-->>C: Notificação (sininho / push) e comprovante por e-mail
 ```
 
 Cancelar pedido não pago derruba o Pix antes (`PedidoCobrancaService.DerrubarAntesDeCancelarAsync`);
@@ -175,7 +177,7 @@ Pix que cai em pedido cancelado reativa o pedido se houver estoque ou avisa os a
 
 ---
 
-## 5. Comanda pela mesa (QR Code)
+## 5. Comanda pela mesa (QR Code) ou pela conta
 
 ```mermaid
 sequenceDiagram
@@ -199,11 +201,19 @@ sequenceDiagram
     H--)O: Aparece no painel sem recarregar
     C->>W: Adiciona itens
     W->>A: POST /api/comanda/{id}/items (preço vem do banco)
+    A->>A: Baixa o estoque do item (do tamanho/cor, se tiver)
     A--)H: Atualização
     O->>A: Fecha comanda (forma de pagamento)
-    A->>A: Baixa estoque, crediário/pontos se for o caso
+    A->>A: Crediário/pontos se for o caso, comprovante por e-mail
     A--)H: Fechada
 ```
+
+Cancelar a comanda ou tirar um item devolve o estoque ao mesmo tamanho/cor (v1.96.1).
+
+**Pela conta (v1.101.0, chave `comanda-pela-conta`):** o cliente já logado toca em "Abrir comanda" em
+`/cliente` → `POST /api/comanda/abrir-pela-conta`. A comanda abre sem mesa. Com a trava "Só abre na loja"
+ligada, o celular manda a posição e a API só abre dentro do raio (a posição não é gravada). Daí em diante é
+igual ao fluxo acima.
 
 ---
 
@@ -370,7 +380,7 @@ vira deploy sozinho. Para voltar a exigir aprovação, basta adicionar um reviso
 
 ## 11. Modelo de dados (MER)
 
-Entidades centrais do PostgreSQL (37 tabelas no total; lista completa em [mapa/BACKEND.md](../mapa/BACKEND.md)).
+Entidades centrais do PostgreSQL (38 tabelas no total; lista completa em [mapa/BACKEND.md](../mapa/BACKEND.md)).
 A venda do balcão mora no MongoDB (`VendaAvulsa`) e é referenciada por texto (`venda_avulsa_id`).
 
 ```mermaid

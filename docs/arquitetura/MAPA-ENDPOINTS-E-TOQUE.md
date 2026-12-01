@@ -1,6 +1,6 @@
 # Mapa de endpoints e de pontos de contato
 
-> Conferido contra o código do `main` em **11/11/2026**. A lista completa, rota por rota, com quem pode
+> Conferido contra o código do `main` em **01/12/2026** (v1.104.1). A lista completa, rota por rota, com quem pode
 > chamar, a função do front e as telas que usam, é gerada do código em [../mapa/ENDPOINTS.md](../mapa/ENDPOINTS.md)
 > (`python scripts/gerar-mapa.py`). Este documento é a **visão por cima**: superfície da API agrupada por
 > assunto e por nível de acesso, e os pontos onde cada pessoa encosta no sistema.
@@ -11,7 +11,7 @@
 
 | | Quantidade |
 |---|---|
-| Endpoints REST | **257** em 36 controllers |
+| Endpoints REST | **280** em 37 controllers |
 | Hubs de tempo real (SignalR) | 2 — `/hubs/comanda`, `/hubs/torneio` |
 | Saúde | `/health` (público, sem limite de requisições) |
 | Endpoints sem tela no front | 23 (robôs, integrações, app Android ou só pela API) |
@@ -20,11 +20,11 @@
 
 | Quem pode chamar | Rotas | O que significa |
 |---|---|---|
-| **público** | 36 | Sem login. Vitrine, cadastro/login, LGPD, link de pagamento, telão e erro de tela |
-| **logado** | 59 | Qualquer usuário com sessão (cliente, operador ou dono) |
-| **CustomerOrAdmin** + papel **Customer** | 5 | Área do cliente (compras, Pokémon preferido, abrir comanda na mesa) |
-| **AdminOnly** | 141 | Dono **e** operador; o operador ainda passa pelo mapa de permissões por rota (`OperatorPermissionMiddleware`) |
-| papéis **Admin, Operator** | 5 | Relógio de rodada e um endpoint de produto |
+| **público** | 38 | Sem login. Vitrine, cadastro/login, LGPD, link de pagamento, telão e erro de tela |
+| **logado** | 60 | Qualquer usuário com sessão (cliente, operador ou dono) |
+| **CustomerOrAdmin** + papel **Customer** | 7 | Área do cliente (compras, Pokémon preferido, abrir comanda na mesa ou pela própria conta) |
+| **AdminOnly** | 149 | Dono **e** operador; o operador ainda passa pelo mapa de permissões por rota (`OperatorPermissionMiddleware`) |
+| papéis **Admin, Operator** | 15 | Relógio de rodada, catálogo e preço de referência das cartas (`/api/product/catalogo-cartas/*`) e a lista de produtos do painel |
 | **OwnerOnly** + papel **Admin** | 11 | Só o dono: perfis de operador, chaves de funcionalidade, manutenção do banco, cobrança em campeonato |
 
 ### 1.3 Por assunto
@@ -79,13 +79,13 @@ mindmap
 | Assunto | Prefixos | Público | Cliente logado | Painel (dono/operador) |
 |---|---|---|---|---|
 | Acesso e conta | `/api/auth`, `/api/user`, `/api/lgpd`, `/api/notifications`, `/api/push`, `/api/profile` | login, cadastro, primeiro acesso, senha esquecida, Google, pedido LGPD, consentimento | perfil, preferências, excluir conta, sininho, push | clientes, pontos, anonimização, pedidos LGPD |
-| Loja e catálogo | `/api/product`, `/api/products`, `/api/category`, `/api/tcg`, `/api/marketplace`, `/api/announcements`, `/api/site-config` | vitrine, categorias, anúncios, cotação do dólar, mercado de cartas | busca de cartas, interesse em anúncio | estoque, variações, categorias, cache de cartas, aparência do site |
-| Venda e caixa | `/api/comanda`, `/api/reservations`, `/api/venda-avulsa`, `/api/minhas-compras` | — | comanda da mesa, Pix da comanda, sacola, pedidos, Pix do pedido | PDV, comandas ao vivo, fechar/estornar, homologar pedido |
+| Loja e catálogo | `/api/product`, `/api/products`, `/api/category`, `/api/tcg`, `/api/marketplace`, `/api/announcements`, `/api/site-config` | vitrine, mais vendidos, cartas avulsas à venda, categorias, anúncios, cotação do dólar, mercado de cartas | busca de cartas, interesse em anúncio | estoque, variações, categorias, catálogo e preço de referência das cartas, aparência do site, trava de local da comanda |
+| Venda e caixa | `/api/comanda`, `/api/reservations`, `/api/venda-avulsa`, `/api/minhas-compras` | — | comanda da mesa ou pela conta, Pix da comanda, sacola, pedidos, Pix do pedido | PDV (com Pix na hora), comandas ao vivo, fechar/estornar, homologar pedido |
 | Financeiro | `/api/crediarios`, `/api/pagar/crediario`, `/api/contas-receber`, `/api/analytics`, `/api/relatorios`, `/api/ai` | **link de pagamento** do crediário (token) | histórico do crediário | crediário, avisos, contas a receber, painel, relatórios, assistente |
 | Torneios | `/api/championship`, `/api/torneios`, `/api/liga-mensal`, `/api/deck`, `/api/timers` | lista de campeonatos, pré-inscrição, telão, ranking | entrar com código, check-in, minha mesa, lançar resultado, decks | criar, inscrever, rodadas, encerrar, etapa externa, relógio |
 | Administração | `/api/perfis`, `/api/funcionalidades`, `/api/admin/vigia`, `/api/admin/mensageria`, `/api/upload`, `/api/audit` | chaves ligadas (leitura), erro de tela | foto de perfil, foto de anúncio | perfis, chaves, alertas, mensagens, auditoria |
 
-### 1.4 Superfície pública (as 36 rotas sem login)
+### 1.4 Superfície pública (as 38 rotas sem login)
 
 | Grupo | Rotas | Proteção além do login |
 |---|---|---|
@@ -93,7 +93,7 @@ mindmap
 | | `POST /api/auth/quick-login`, `cpf-lookup`, `setup-account`, `register`, `forgot-password`, `reset-password` | limite `auth` (30/min por IP); QR Code e primeiro acesso conferem WhatsApp/CPF do cadastro e contam erro como senha errada |
 | | `POST /api/auth/refresh` | limite `sessao` (120/min por IP); token aleatório de 256 bits guardado como hash |
 | | `GET /api/auth/google/config` | só o Client ID público |
-| Vitrine | `GET /api/product`, `/api/product/{id}`, `/api/category`, `/api/announcements`, `/api/site-config`, `/api/marketplace`, `/api/tcg/brl-rate`, `/api/funcionalidades` | leitura; limite global (300/min por IP) |
+| Vitrine | `GET /api/product`, `/api/product/{id}`, `/api/product/cartas`, `/api/product/mais-vendidos`, `/api/category`, `/api/announcements`, `/api/site-config`, `/api/marketplace`, `/api/tcg/brl-rate`, `/api/funcionalidades` | leitura; limite global (300/min por IP) |
 | Torneios | `GET /api/championship`, `/api/championship/{id}`, `/api/torneios/{id}`, `/api/torneios/{id}/rodadas/{n}`, `/api/liga-mensal` (+ `meses`, `estatisticas`), `/api/profile/{userId}` | só nome e Pokémon; nunca WhatsApp, CPF ou e-mail |
 | | `POST /api/championship/{id}/preinscricoes` | só em campeonato aberto; limite global |
 | LGPD | `POST /api/lgpd/request`, `GET /api/lgpd/request/{id}`, `POST /api/lgpd/consent` | limite `api` (200/min); consulta do protocolo exige o e-mail; IP gravado só como hash com sal |
@@ -139,12 +139,14 @@ journey
       Cria conta ou entra com Google: 3: Visitante
       Ativa a conta pelo CPF e WhatsApp: 3: Cliente da loja
       Abre comanda pelo QR da mesa: 4: Cliente da loja
+      Abre comanda pela própria conta: 4: Cliente da loja
     section Comprar
       Põe na sacola e fecha o pedido: 4: Cliente do site
       Paga com Pix (QR ou copia-e-cola): 4: Cliente do site
       Pede itens na comanda da mesa: 4: Cliente da loja
     section Depois da compra
       Recebe aviso no sininho / push: 4: Cliente do site
+      Recebe o comprovante por e-mail: 4: Cliente
       Retira na loja (pedido homologado): 5: Cliente do site
       Paga crediário pelo link: 3: Cliente da loja
     section Jogar
@@ -166,19 +168,20 @@ journey
 | T06 | Entrar | Primeiro acesso | site | Cliente da loja | `/primeiro-acesso` | `POST /api/auth/cpf-lookup`, `setup-account` | CPF **e** WhatsApp do cadastro (v1.104.1) |
 | T07 | Entrar | Senha esquecida | e-mail | Cliente | `/reset-password` | `POST /api/auth/forgot-password`, `reset-password` | E-mail via Resend; conta sem e-mail não recebe |
 | T08 | Entrar | QR Code da mesa | papel na mesa → celular | Cliente da loja | QR impresso (`/admin/qrcodes`) → `/mesa/[mesa]` | `POST /api/auth/quick-login`, `/api/comanda/abrir-na-mesa` | Conta com senha/Google entra pelo login normal |
+| T08b | Entrar | Comanda pela própria conta | celular | Cliente da loja | `/cliente` (`AbrirComandaPelaConta`) | `GET /api/comanda/pela-conta`, `POST /api/comanda/abrir-pela-conta` | Sem QR (v1.101.0, chave `comanda-pela-conta`, ligada). Trava "Só abre na loja" é opcional e começa desligada; a posição do celular não é gravada (ver S-19) |
 | T09 | Comprar | Comanda da mesa | celular | Cliente da loja | `/mesa/[mesa]` | `GET /api/comanda/my`, `POST …/items`, `…/apply-points`, `GET /api/comanda/my/pix` | Tempo real pelo `ComandaHub`; reconexão sozinha |
 | T10 | Comprar | Sacola e pedido | site | Cliente do site | `/cliente/reserva/carrinho` | `POST /api/reservations/cart`, `GET /api/reservations/mine` | Pré-venda sem estoque entra na fila (`waiting`) |
 | T11 | Pagar | Pix do pedido | site → app do banco | Cliente do site | `PixReservaModal` | `POST /api/reservations/group/{id}/pix`, `…/pix/verificar` | Confirmação pelo robô em até 5 min ou pelo "Já paguei" |
 | T12 | Pagar | Link de pagamento do crediário | WhatsApp (manual) → site | Cliente da loja | `/pagar/[token]` | `GET /api/pagar/crediario/{token}`, `POST …/pix` | Link mandado pelo celular do dono (`wa.me`); sem login |
-| T13 | Depois | Sininho e push | site, celular | Cliente | `NotificationBell`, service worker | `/api/notifications/*`, `/api/push/subscribe` | Push é do navegador; o app Android ainda não tem notificação |
+| T13 | Depois | Sininho e push | site, celular | Cliente | `NotificationBell`, service worker | `/api/notifications/*`, `/api/push/subscribe` | Avisa pedido pago e pedido cancelado pela loja (v1.97.0). Push é do navegador; o app Android ainda não tem notificação |
 | T14 | Depois | Minha conta | site | Cliente | `/cliente`, `/cliente/perfil` | `GET /api/user/me`, `/api/minhas-compras`, `/api/crediarios/historico`, `PUT /api/user/me/pokemon` | Pontos, compras, dívida, Pokémon preferido |
-| T15 | Depois | E-mails transacionais | e-mail | Cliente | — | (saída) `IEmailService` | Remetente ainda `@santuarionerd.tech` (domínio novo não verificado no Resend) |
+| T15 | Depois | E-mails transacionais | e-mail | Cliente | — | (saída) `IEmailService` | Senha, LGPD, comprovante de compra (v1.99.0) e de inscrição em campeonato (v1.98.0); o cliente desliga os comprovantes nas Configurações. Remetente ainda `@santuarionerd.tech` (domínio novo não verificado no Resend) |
 | T16 | Depois | Pedido LGPD | site | Qualquer pessoa | `/lgpd` | `POST /api/lgpd/request`, `GET …/{id}` | Prazo de 15 dias; resposta por e-mail |
 | T17 | Jogar | Entrar no torneio | celular, app | Jogador | `/liga/jogar`, app (`telas/liga.dart`) | `POST /api/torneios/entrar`, `…/check-in`, `PUT …/meu-deck` | Código com limite de 10 tentativas/min por usuário |
 | T18 | Jogar | Minha mesa e resultado | celular, app | Jogador | `/liga/jogar`, app (`telas/mesa.dart`) | `GET /api/torneios/{id}/minha-mesa`, `POST …/partidas/{p}/resultado` | `TorneioHub` no site; o app ainda consulta (SignalR do app pendente) |
 | T19 | Jogar | Telão da loja | TV | Jogadores, público | `/liga/torneio/[id]` | `GET /api/torneios/{id}`, `/rodadas/{n}` + `TorneioHub` | Sem login; só nome e Pokémon |
-| T20 | Jogar | Ranking da Liga | site, app | Jogador | `/liga`, app (`telas/inicio.dart`) | `GET /api/liga-mensal`, `/minha` | Pontos 10/7/5/3/1 por colocação |
-| T21 | Balcão | PDV (venda no balcão) | painel | Operador, Dono | `/admin/venda-avulsa` | `POST /api/venda-avulsa`, `GET /api/product` | Conferência impressa (80 mm/58 mm/A4) sem valor fiscal |
+| T20 | Jogar | Ranking da Liga | site, app | Jogador | `/liga`, app (`telas/inicio.dart`) | `GET /api/liga-mensal`, `/minha` | Pontos por colocação: 11/8/6/4/1 desde nov/2026 (chave `liga-ponto-participacao`), antes 10/7/5/3/1 |
+| T21 | Balcão | PDV (venda no balcão) | painel | Operador, Dono | `/admin/venda-avulsa` (`PdvVenda`) | `POST /api/venda-avulsa`, `POST /api/venda-avulsa/pix`, `GET /api/product` | QR do Pix na hora de cobrar (v1.103.0); conferência impressa (80 mm/58 mm/A4) sem valor fiscal |
 | T22 | Balcão | Comandas ao vivo | painel | Operador, Dono | `/admin/dashboard` | `GET /api/comanda/dashboard`, `PUT …/close`, `POST …/pix` | Relato antigo de "sistema cai com comanda aberta" (BACKLOG, esperando o Maikon) |
 | T23 | Balcão | Homologar / entregar pedido | painel | Operador, Dono | `/admin/reservas` | `POST /api/reservations/group/{id}/homologar` | Só vende o que ainda não virou venda |
 | T24 | Gestão | Crediário e avisos | painel | Dono | `/admin/crediario` | `/api/crediarios/*` | Avisos de vencimento por robô; WhatsApp é manual |

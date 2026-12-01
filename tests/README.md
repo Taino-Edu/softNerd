@@ -1,8 +1,8 @@
 # 🧪 softNerd — Pasta de Testes
 
 Esta pasta tem os testes de unidade (rodam em todo PR), o teste SQL das procedures/triggers (roda no CI
-num Postgres real) e chamadas de exemplo da API para o REST Client. Conferido em 11/11/2026: **627 testes de
-unidade** (624 passam, 3 ignorados).
+num Postgres real) e chamadas de exemplo da API para o REST Client. Conferido em 01/12/2026: **765 testes de
+unidade** (762 passam, 3 ignorados).
 
 ---
 
@@ -26,7 +26,7 @@ tests/
 │
 └── unit/
     └── CardGameStore.Tests/
-        ├── Services/      # 28 arquivos — regras de negócio (auth, comanda, PDV, crediário, Pix, liguinha, Liga Mensal, Vigia…)
+        ├── Services/      # 35 arquivos — regras de negócio (auth, comanda, PDV, crediário, Pix, liguinha, Liga Mensal, Vigia…)
         ├── Controllers/   # 6 — respostas HTTP e permissões
         ├── Middleware/    # 3 — permissão do operador, fotos leves, log de pedidos
         ├── Deploy/        # 6 — regras do deploy (robô espera 1 min, docker rm guarda log, versão do nginx…)
