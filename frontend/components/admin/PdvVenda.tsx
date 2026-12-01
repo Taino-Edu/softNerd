@@ -114,6 +114,9 @@ export default function PdvVenda({
   const pixVenda = useRef<VendaAvulsaDto | null>(null)
   const [cancelandoPix, setCancelandoPix] = useState(false)
   const [vendaComPendencia, setVendaComPendencia] = useState(false)
+  // "Já pagou por outro Pix": a venda entra sem QR, como antes da chave. Guardado aqui porque a
+  // escolha da conta de crediário (Pix + crediário) passa por outro modal antes de registrar.
+  const pixSemQr = useRef(false)
 
   // Pagamento dividido (segundo método)
   const [splitEnabled, setSplit] = useRascunho('pdv:divide', false)
@@ -368,9 +371,45 @@ export default function PdvVenda({
     } finally { setCancelandoPix(false) }
   }, [onComplete])
 
-  const submitRaw = useCallback(async () => {
+  /** Cliente pagou o Pix por fora (chave da loja, outro QR): cancela a cobrança do QR, se já
+   *  tiver uma, e registra a venda sem QR. Se o Pix do QR já tinha caído, vale a venda dele. */
+  const pagoPorOutroPix = useCallback(async () => {
+    const pendente = pixPendente
+    if (!pendente) return
+    if (pixVenda.current) { void fecharPix(); return }
+    const txId = pixTxId.current
+    if (txId) {
+      setCancelandoPix(true)
+      try {
+        const { data } = await vendaAvulsaApi.cancelarPix(txId)
+        if (data.venda) {
+          setPixPendente(null)
+          limparRascunhos('pdv:')
+          onComplete(data.venda)
+          toast.success('O Pix do QR tinha acabado de cair — a venda entrou por ele.')
+          return
+        }
+        if (data.status === 'CONCLUIDA') {
+          setPixPendente(null)
+          toast.error(data.erro ?? 'O Pix do QR foi pago e a venda está entrando. Confira em Vendas antes de registrar de novo.')
+          return
+        }
+      } catch (err: unknown) {
+        // Sem cancelar o QR, o cliente ainda conseguiria pagar duas vezes: não registra.
+        const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message
+        toast.error(msg || 'Não deu pra cancelar o QR agora. Tente de novo.')
+        return
+      } finally { setCancelandoPix(false) }
+    }
+    pixTxId.current = null
+    setPixPendente(null)
+    void registrarVenda(pendente.crediario, true)
+  }, [pixPendente, fecharPix, onComplete, registrarVenda])
+
+  const submitRaw = useCallback(async (semQr = false) => {
     if (cart.length === 0) { toast.error('Adicione pelo menos um produto.'); return }
     if (!splitValid) { toast.error('Valor do segundo pagamento inválido.'); return }
+    pixSemQr.current = semQr
 
     // Venda no crediário com o cliente já devendo: pergunta em qual conta lançar em vez
     // de grudar na primeira aberta (o cliente pode ter dívidas com prazos diferentes).
@@ -382,7 +421,7 @@ export default function PdvVenda({
       } catch { /* não conseguiu listar: segue no caminho antigo */ }
     }
 
-    await registrarVenda()
+    await registrarVenda(undefined, semQr)
   }, [cart, payment, selectedUserId, splitValid, registrarVenda])
 
   const handleSubmit = useThrottle(submitRaw, 2000)
@@ -992,7 +1031,7 @@ export default function PdvVenda({
         </div>
 
         {/* Rodapé de navegação: no celular fica preso no pé da tela (RODAPE_PDV, igual nas telas da comanda). */}
-        <div className={responsivo ? RODAPE_PDV : 'flex gap-2 border-t border-surface-500 shrink-0 px-5 py-4'}>
+        <div className={responsivo ? RODAPE_PDV : 'flex flex-wrap gap-2 border-t border-surface-500 shrink-0 px-5 py-4'}>
           {step === 1 ? (
             <>
               <button onClick={responsivo ? () => setStep(destinoDoCliente) : onClose} className="btn-secondary flex-1 justify-center text-sm py-2">
@@ -1033,7 +1072,7 @@ export default function PdvVenda({
                 <ChevronLeft aria-hidden="true" className="w-4 h-4" /> {responsivo && 'Produtos'}
               </button>
               <button
-                onClick={handleSubmit}
+                onClick={() => handleSubmit()}
                 disabled={submitting || (responsivo && cart.length === 0) || (needsUser && !selectedUserId) || !splitValid}
                 className="btn-success flex-1 justify-center text-sm disabled:opacity-50 disabled:cursor-not-allowed"
               >
@@ -1044,6 +1083,16 @@ export default function PdvVenda({
                     : <><CheckCircle className="w-4 h-4" /> Confirmar venda · {rotuloCurtoPagamento(payment)}</>
                 }
               </button>
+              {cobrarComQr && (
+                <button
+                  type="button"
+                  onClick={() => handleSubmit(true)}
+                  disabled={submitting || (responsivo && cart.length === 0) || (needsUser && !selectedUserId) || !splitValid}
+                  className="btn-secondary w-full justify-center text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <CheckCircle className="w-4 h-4" /> Já pagou por outro Pix · finalizar sem QR
+                </button>
+              )}
             </>
           )}
         </div>
@@ -1064,8 +1113,8 @@ export default function PdvVenda({
         userName={clientName.trim() || 'Cliente'}
         contasAbertas={contasCrediario}
         valorNovo={total}
-        onEscolher={async id => { setContasCrediario(null); await registrarVenda({ existenteId: id }) }}
-        onNova={async venc => { setContasCrediario(null); await registrarVenda({ novaConta: true, vencimento: venc }) }}
+        onEscolher={async id => { setContasCrediario(null); await registrarVenda({ existenteId: id }, pixSemQr.current) }}
+        onNova={async venc => { setContasCrediario(null); await registrarVenda({ novaConta: true, vencimento: venc }, pixSemQr.current) }}
         onCancel={()       => setContasCrediario(null)}
       />
     )}
@@ -1099,12 +1148,11 @@ export default function PdvVenda({
           acao: () => { void fecharPix() },
         } : {
           rotulo: 'Registrar a venda sem QR',
-          acao: () => {
-            const crediario = pixPendente.crediario
-            pixTxId.current = null
-            setPixPendente(null)
-            void registrarVenda(crediario, true)
-          },
+          acao: () => { void pagoPorOutroPix() },
+        }}
+        pagoPorFora={vendaComPendencia ? undefined : {
+          rotulo: cancelandoPix ? 'Cancelando o QR...' : 'Cliente já pagou por outro Pix · finalizar sem QR',
+          acao: () => { if (!cancelandoPix) void pagoPorOutroPix() },
         }}
       />
     )}

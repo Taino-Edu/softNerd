@@ -17,11 +17,14 @@ interface CobrancaPixModalProps {
   dica?: string
   /** Plano B quando não deu pra gerar ou pra concluir (ex.: PDV registra a venda sem QR). */
   alternativa?: { rotulo: string; acao: () => void }
+  /** Com o QR na tela: o cliente pagou de outro jeito (ex.: PDV, Pix na chave da loja) — o chamador
+   *  cancela a cobrança e finaliza sem esperar o QR. */
+  pagoPorFora?: { rotulo: string; acao: () => void }
 }
 
 /// Modal genérico de cobrança Pix — Crediário, Comanda e PDV.
 /// O chamador só precisa passar as funções de API certas pra origem (gerar/verificar).
-export function CobrancaPixModal({ clienteNome, gerar, verificar, onClose, onSuccess, dica, alternativa }: CobrancaPixModalProps) {
+export function CobrancaPixModal({ clienteNome, gerar, verificar, onClose, onSuccess, dica, alternativa, pagoPorFora }: CobrancaPixModalProps) {
   const [gerando, setGerando]         = useState(true)
   const [pix, setPix]                 = useState<PixCobrancaDto | null>(null)
   const [verificando, setVerificando] = useState(false)
@@ -162,6 +165,12 @@ export function CobrancaPixModal({ clienteNome, gerar, verificar, onClose, onSuc
                   : 'O cliente pode colar o código no app do banco — ou pagar direto pela comanda no celular dele.')}
                 {' '}A confirmação é automática enquanto esta janela estiver aberta.
               </p>
+
+              {pagoPorFora && (
+                <button type="button" onClick={pagoPorFora.acao} className="btn-secondary w-full justify-center text-sm">
+                  {pagoPorFora.rotulo}
+                </button>
+              )}
             </>
           ) : null}
         </div>
