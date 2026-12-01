@@ -259,6 +259,12 @@ public class ClienteHistoricoDto
     // Totalizadores
     public int     TotalVisitas     { get; set; }
     public decimal TotalGasto       { get; set; }
+    /// <summary>TotalGasto por origem — os quatro somam o TotalGasto (mesma divisão do
+    /// relatório de clientes).</summary>
+    public decimal GastoComandas    { get; set; }
+    public decimal GastoBalcao      { get; set; }
+    public decimal GastoSite        { get; set; }
+    public decimal GastoPreVenda    { get; set; }
     public DateTime? PrimeiraVisita { get; set; }
     public DateTime? UltimaVisita   { get; set; }
 
@@ -303,6 +309,8 @@ public class VendaAvulsaHistoricoDto
     public decimal  TotalInReais  { get; set; }
     public string   PaymentMethod { get; set; } = string.Empty;
     public DateTime SoldAt        { get; set; }
+    /// <summary>"Balcao", "Site" ou "PreVenda" (VendaAvulsaService.OrigemDaVenda).</summary>
+    public string   Origem        { get; set; } = "Balcao";
     /// <summary>Desconto já tirado do total (no balcão ou o do Pix do pedido do site) — sem ele
     /// os itens não fecham com o total (Maikon 13/11: "deu R$ 41,22 de desconto sem eu pedir").</summary>
     public decimal  DiscountInReais { get; set; }

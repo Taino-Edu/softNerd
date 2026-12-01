@@ -9,6 +9,11 @@ O Maikon viu que o relatório de clientes não somava todas as compras: só o Pa
 - **Continua de fora:** estornos e venda de balcão feita sem escolher o cliente (não tem a quem somar).
 - Em **Análises de Clientes** e no **Top Clientes** do painel, a caixa "Incluir vendas do caixa" passa a se chamar "Incluir balcão (PDV), site e pré-venda", que é o que ela sempre somou.
 
+### Ficha do cliente e área do cliente
+- **Ficha do cliente (Clientes → Ver Histórico):** embaixo do Total Gasto aparece quanto veio de Comandas, Balcão, Site e Pré-venda, igual ao relatório. A aba "Caixa (PDV)" virou **"Balcão e site"**, e cada compra mostra se foi no balcão, pelo site ou pré-venda.
+- **Ficha do cliente:** a lista de comandas parava nas 50 primeiras sem avisar. Agora o número da aba é o total de comandas, e um botão "Carregar mais" traz as outras.
+- **Área do cliente (Minha Conta):** o histórico mostrava só as **20 últimas comandas**, enquanto as compras de balcão e do site vinham todas. Quem vem muito à loja via as comandas antigas sumirem, e o "Gasto no Mês" podia ficar sem algumas. Agora vêm todas.
+
 ## [v1.105.2] — 2026-12-01
 
 ### Relatório financeiro (PDF): pedidos do site e pré-venda aparecem na origem da receita

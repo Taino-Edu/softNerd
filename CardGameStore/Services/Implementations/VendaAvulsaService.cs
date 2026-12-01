@@ -852,6 +852,8 @@ public class VendaAvulsaService : IVendaAvulsaService
     {
         long Valor(LinhaVendaCliente v) => ValorNaForma(
             v.PaymentMethod, v.SecondPaymentMethod, v.TotalInCents, v.SecondPaymentAmountInCents, formaPagamento);
+        long Soma(IEnumerable<LinhaVendaCliente> g, string origem) =>
+            g.Where(v => OrigemDaVenda(v.Origem, v.ProductIsPreVenda) == origem).Sum(Valor);
 
         return vendas
             .GroupBy(v => v.UserId)
@@ -860,13 +862,28 @@ public class VendaAvulsaService : IVendaAvulsaService
                 UserId        = g.Key,
                 Compras       = g.Count(),
                 GastoCents    = g.Sum(Valor),
-                BalcaoCents   = g.Where(v => v.Origem != "Reserva").Sum(Valor),
-                SiteCents     = g.Where(v => v.Origem == "Reserva" && !v.ProductIsPreVenda).Sum(Valor),
-                PreVendaCents = g.Where(v => v.Origem == "Reserva" &&  v.ProductIsPreVenda).Sum(Valor),
+                BalcaoCents   = Soma(g, OrigemBalcao),
+                SiteCents     = Soma(g, OrigemSite),
+                PreVendaCents = Soma(g, OrigemPreVenda),
                 UltimaCompra  = g.Max(v => v.SoldAt),
             })
             .ToList();
     }
+
+    public const string OrigemBalcao   = "Balcao";
+    public const string OrigemSite     = "Site";
+    public const string OrigemPreVenda = "PreVenda";
+
+    /// <summary>
+    /// De onde veio a venda avulsa: balcão (PDV), pedido do site ou pré-venda. Mesma regra do
+    /// Financeiro e do kanban de Pedidos: <c>Origem == "Reserva"</c> é pedido do site e, dentro
+    /// dele, <c>ProductIsPreVenda</c> separa a pré-venda. Um lugar só, pra relatório de clientes,
+    /// ficha do cliente e "Minhas compras" não discordarem.
+    /// </summary>
+    public static string OrigemDaVenda(string? origem, bool productIsPreVenda) =>
+        origem != "Reserva" ? OrigemBalcao
+        : productIsPreVenda ? OrigemPreVenda
+                            : OrigemSite;
 
     /// <summary>
     /// Quanto de uma venda foi pago na forma filtrada. Sem filtro, é o total.

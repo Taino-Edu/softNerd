@@ -55,6 +55,14 @@ public class GastoDoClientePorOrigemTests
         r[Bruno].BalcaoCents.Should().Be(7_000);
     }
 
+    [Theory]
+    [InlineData(null,      false, "Balcao")]
+    [InlineData("",        true,  "Balcao")]   // produto de pré-venda vendido no balcão continua balcão
+    [InlineData("Reserva", false, "Site")]
+    [InlineData("Reserva", true,  "PreVenda")]
+    public void OrigemDaVenda_MesmaRegraDoFinanceiro(string? origem, bool preVenda, string esperado) =>
+        OrigemDaVenda(origem, preVenda).Should().Be(esperado);
+
     [Fact]
     public void ComFiltroDeForma_CadaOrigemLevaSoAParteNaquelaForma()
     {

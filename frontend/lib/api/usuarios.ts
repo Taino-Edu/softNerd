@@ -130,6 +130,8 @@ export interface ClienteHistoricoVendaAvulsaItem {
 
 export interface ClienteHistoricoVendaAvulsa {
   id: string; totalInReais: number; paymentMethod: string; soldAt: string
+  /** 'Balcao' | 'Site' | 'PreVenda' */
+  origem: string
   discountInReais?: number; descontoDoPix?: boolean
   items: ClienteHistoricoVendaAvulsaItem[]
 }
@@ -150,7 +152,11 @@ export interface ClienteHistoricoCampeonato {
 export interface ClienteHistoricoDto {
   userId: string; userName: string
   totalVisitas: number; totalGasto: number
+  /** totalGasto por origem — os quatro somam o total */
+  gastoComandas: number; gastoBalcao: number; gastoSite: number; gastoPreVenda: number
   primeiraVisita: string | null; ultimaVisita: string | null
+  /** Comandas vêm paginadas: `comandas` é só a página pedida, `totalComandas` é todas */
+  totalComandas: number; page: number; pageSize: number
   comandas: ClienteHistoricoComanda[]
   vendasAvulsas: ClienteHistoricoVendaAvulsa[]
   crediarios: ClienteHistoricoCrediario[]
@@ -161,7 +167,8 @@ export const userApi = {
   list:      (search?: string, role?: string) => api.get<UserSummary[]>('/api/user', { params: { search, role } }),
   getById:   (id: string)      => api.get<UserSummary>(`/api/user/${id}`),
   me:        ()                => api.get<UserProfile>('/api/user/me'),
-  historico: (id: string)      => api.get<ClienteHistoricoDto>(`/api/user/${id}/historico`),
+  historico: (id: string, page = 1, pageSize = 50) =>
+    api.get<ClienteHistoricoDto>(`/api/user/${id}/historico`, { params: { page, pageSize } }),
   addPoints: (id: string, points: number, reason?: string) =>
     api.post<UserSummary>(`/api/user/${id}/points`, { points, reason }),
   adjustBalance: (id: string, amountInCents: number, reason?: string) =>

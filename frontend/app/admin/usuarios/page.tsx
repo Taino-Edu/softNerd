@@ -435,6 +435,11 @@ function EditarClienteModal({ user, onClose, onSaved }: {
 const pmLabel = (v: string | null) =>
   PAYMENT_METHODS.find(p => p.value === v)?.label ?? v ?? '—'
 
+// Origem da compra avulsa (VendaAvulsaService.OrigemDaVenda): a aba juntava balcão,
+// pedido do site e pré-venda sem dizer qual era qual.
+const ORIGEM_ROTULO: Record<string, string> = { Balcao: 'Balcão', Site: 'Site', PreVenda: 'Pré-venda' }
+const ORIGEM_TONE: Record<string, BadgeTone> = { Balcao: 'neutral', Site: 'info', PreVenda: 'warning' }
+
 // ── Drawer: Histórico do cliente ───────────────────────────────────────────────
 function HistoricoDrawer({ user, onClose, onAnonimized }: { user: UserSummary; onClose: () => void; onAnonimized: () => void }) {
   const [data, setData]         = useState<ClienteHistoricoDto | null>(null)
@@ -449,6 +454,7 @@ function HistoricoDrawer({ user, onClose, onAnonimized }: { user: UserSummary; o
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
   const [confirmAnon, setConfirmAnon] = useState(false)
   const [anonimizing, setAnonimizing] = useState(false)
+  const [carregandoMais, setCarregandoMais] = useState(false)
 
   useEffect(() => {
     setLoading(true)
@@ -457,6 +463,18 @@ function HistoricoDrawer({ user, onClose, onAnonimized }: { user: UserSummary; o
       .catch(() => toast.error('Erro ao carregar histórico'))
       .finally(() => setLoading(false))
   }, [user.id])
+
+  // As comandas vêm de 50 em 50: antes a lista parava nas 50 primeiras sem avisar,
+  // e quem vem muito à loja parecia ter menos comandas do que tem.
+  async function carregarMaisComandas() {
+    if (!data) return
+    setCarregandoMais(true)
+    try {
+      const r = await userApi.historico(user.id, data.page + 1, data.pageSize)
+      setData(d => d && { ...d, page: r.data.page, comandas: [...d.comandas, ...r.data.comandas] })
+    } catch { toast.error('Erro ao carregar mais comandas') }
+    finally { setCarregandoMais(false) }
+  }
 
   useEffect(() => {
     if (tab !== 'decks' || decks !== null || decksLoading) return
@@ -586,13 +604,26 @@ function HistoricoDrawer({ user, onClose, onAnonimized }: { user: UserSummary; o
                 <p className="text-sm font-bold text-white">{data.ultimaVisita ? fmtDate(data.ultimaVisita) : '—'}</p>
                 <p className="text-[10px] text-gray-500 uppercase tracking-wider">Última Visita</p>
               </div>
+              {/* De onde veio o Total Gasto — mesma divisão do relatório de clientes */}
+              <p className="col-span-2 sm:col-span-4 text-center text-[11px] text-gray-500">
+                {[
+                  ['Comandas', data.gastoComandas],
+                  ['Balcão', data.gastoBalcao],
+                  ['Site', data.gastoSite],
+                  ['Pré-venda', data.gastoPreVenda],
+                ].map(([rotulo, valor], i) => (
+                  <span key={rotulo as string}>
+                    {i > 0 && ' · '}{rotulo} <span className="text-gray-300 font-semibold">{fmt((valor as number) ?? 0)}</span>
+                  </span>
+                ))}
+              </p>
             </div>
 
             {/* Tabs */}
             <div className="flex gap-1 px-5 py-3 border-b border-surface-500 shrink-0 overflow-x-auto">
               {([
-                { key: 'comandas',    label: 'Comandas',   icon: <ShoppingBag className="w-3.5 h-3.5" />, count: data.comandas.length },
-                { key: 'pdv',         label: 'Caixa (PDV)', icon: <ShoppingCart className="w-3.5 h-3.5" />, count: data.vendasAvulsas.length },
+                { key: 'comandas',    label: 'Comandas',   icon: <ShoppingBag className="w-3.5 h-3.5" />, count: data.totalComandas ?? data.comandas.length },
+                { key: 'pdv',         label: 'Balcão e site', icon: <ShoppingCart className="w-3.5 h-3.5" />, count: data.vendasAvulsas.length },
                 { key: 'crediarios',  label: 'Crediário',  icon: <CreditCard className="w-3.5 h-3.5" />, count: data.crediarios.length },
                 { key: 'campeonatos', label: 'Campeonatos', icon: <Trophy className="w-3.5 h-3.5" />, count: data.campeonatos.length },
                 { key: 'decks',       label: 'Decks',       icon: <Layers className="w-3.5 h-3.5" />, count: decks?.length ?? 0 },
@@ -651,16 +682,26 @@ function HistoricoDrawer({ user, onClose, onAnonimized }: { user: UserSummary; o
                     </div>
                   ))
               )}
+              {tab === 'comandas' && data.comandas.length < (data.totalComandas ?? 0) && (
+                <button onClick={carregarMaisComandas} disabled={carregandoMais} className="btn-secondary w-full text-sm">
+                  {carregandoMais
+                    ? <Loader2 className="w-4 h-4 animate-spin" />
+                    : `Carregar mais (mostrando ${data.comandas.length} de ${data.totalComandas})`}
+                </button>
+              )}
 
               {/* PDV */}
               {tab === 'pdv' && (
                 data.vendasAvulsas.length === 0
-                  ? <Empty text="Nenhuma venda no caixa encontrada" sub="Vendas são rastreadas a partir da atualização v1.6" />
+                  ? <Empty text="Nenhuma compra no balcão ou no site" sub="Vendas são rastreadas a partir da atualização v1.6" />
                   : data.vendasAvulsas.map(v => (
                     <div key={v.id} className="card text-sm">
                       <div className="flex items-center justify-between gap-2 cursor-pointer" onClick={() => toggle(v.id)}>
                         <div className="flex-1 min-w-0">
-                          <p className="text-xs text-gray-400">{pmLabel(v.paymentMethod)}</p>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <Badge tone={ORIGEM_TONE[v.origem] ?? 'neutral'}>{ORIGEM_ROTULO[v.origem] ?? 'Balcão'}</Badge>
+                            <span className="text-xs text-gray-400">{pmLabel(v.paymentMethod)}</span>
+                          </div>
                           <p className="text-xs text-gray-500 mt-0.5">{fmtDateTime(v.soldAt)}</p>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
