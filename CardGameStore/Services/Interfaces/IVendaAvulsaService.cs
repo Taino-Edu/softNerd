@@ -10,6 +10,13 @@ public interface IVendaAvulsaService
     /// </summary>
     Task<VendaAvulsaDto> RegisterAsync(VendaAvulsaRequest request, Guid adminId, string adminName);
 
+    /// <summary>Valida a venda e devolve os valores que ela teria (total, desconto, quanto vai em cada
+    /// forma) sem gravar nada. É o que o QR do Pix do PDV cobra.</summary>
+    Task<VendaAvulsaTotais> CalcularAsync(VendaAvulsaRequest request);
+
+    /// <summary>Venda que nasceu do Pix do PDV com este txid (estornada ou não), ou null.</summary>
+    Task<VendaAvulsaDto?> BuscarVendaDoPixAsync(string txId);
+
     /// <summary>Retorna as vendas avulsas mais recentes (padrão: últimas 50). Se <paramref name="desde"/> for informado, filtra direto no MongoDB.</summary>
     Task<IEnumerable<VendaAvulsaDto>> GetRecentAsync(int limit = 50, DateTime? desde = null);
 

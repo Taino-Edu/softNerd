@@ -1,6 +1,7 @@
 // lib/api/vendas.ts — Vendas avulsas (PDV), extrato e compras do cliente
 // Importe sempre de "@/lib/api" (lib/api/index.ts junta todos).
 import { api } from './client'
+import type { PixCobrancaDto } from './crediario'
 
 export interface VendaAvulsaDto {
   id: string
@@ -99,6 +100,39 @@ export const vendaAvulsaApi = {
   /** Desfaz a venda: estoque volta, pontos/cashback voltam, crediário baixa e sai do faturamento. */
   estornar: (id: string, motivo: string) =>
     api.post<VendaAvulsaDto>(`/api/venda-avulsa/${id}/estornar`, { motivo }),
+
+  // ── QR Code do Pix no PDV (chave "pdv-pix-qr") ──────────────────────────────
+  // A venda vai junto com a cobrança e só é gravada quando o Pix cai.
+  /** Gera o QR do Pix da venda montada (mesmo corpo do register). Não grava a venda. */
+  gerarPix: (venda: VendaAvulsaPedido) =>
+    api.post<PixCobrancaDto>('/api/venda-avulsa/pix', venda),
+  /** Pagou? `venda` preenchida = a venda entrou; `erro` = pagou e a venda não entrou. */
+  statusPix: (txId: string) =>
+    api.get<PdvPixStatusDto>(`/api/venda-avulsa/pix/${txId}/status`),
+  /** Fechou o QR sem receber: derruba a cobrança no banco (se não foi paga nesse meio-tempo). */
+  cancelarPix: (txId: string) =>
+    api.post<PdvPixStatusDto>(`/api/venda-avulsa/pix/${txId}/cancelar`),
+}
+
+/** Corpo de POST /api/venda-avulsa (e do Pix do PDV, que guarda a venda até o pagamento). */
+export interface VendaAvulsaPedido {
+  clientName: string | null
+  paymentMethod: string
+  items: { productId: string; quantity: number; variantId?: string }[]
+  discountPercent: number
+  discountInCents?: number
+  userId?: string
+  secondPaymentMethod: string | null
+  secondPaymentAmountInCents: number
+  crediarioExistenteId?: string
+  abrirNovoCrediario?: boolean
+  crediarioVencimento?: string
+}
+
+export interface PdvPixStatusDto {
+  status: string
+  venda: VendaAvulsaDto | null
+  erro: string | null
 }
 
 // ── Compras de balcão (PDV) do próprio cliente ────────────────────────────────

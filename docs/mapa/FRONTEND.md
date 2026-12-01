@@ -97,7 +97,7 @@ Mudou um componente? Confira as telas da última coluna.
 | `admin/CadastroCarta` | `enderecoCadastro`, `EscolherCartaTela`, `CadastroCartaTela` | `app/admin/marketplace/cadastro/page.tsx`<br>`app/admin/marketplace/nova/page.tsx` |
 | `admin/CartasDaLoja` | `CartasDaLoja` | `app/admin/marketplace/page.tsx` |
 | `admin/CatalogoCartaPicker` | `CatalogoCartaPicker` | `components/admin/CadastroCarta.tsx`<br>`components/admin/CartasDaLoja.tsx`<br>`components/admin/ReferenciaEstoque.tsx` |
-| `admin/CobrancaPixModal` | `CobrancaPixModal` | `app/admin/crediario/page.tsx`<br>`app/admin/dashboard/page.tsx` |
+| `admin/CobrancaPixModal` | `CobrancaPixModal` | `app/admin/crediario/page.tsx`<br>`app/admin/dashboard/page.tsx`<br>`components/admin/PdvVenda.tsx` |
 | `admin/ComandaFechamento` | `ComandaFechamento` | `app/admin/dashboard/page.tsx` |
 | `admin/ComandaLancamento` | `ComandaLancamento` | `app/admin/dashboard/page.tsx` |
 | `admin/ComandaResumo` | `ComandaResumo` | **nenhum lugar** |

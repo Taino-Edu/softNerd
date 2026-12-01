@@ -26,6 +26,7 @@ public static class InicializacaoBanco
         "ALTER TABLE championships ADD COLUMN minutos_para_pagar INTEGER NOT NULL DEFAULT 30;",
         "ALTER TABLE crediarios ADD COLUMN pagamento_token TEXT NULL;",
         "ALTER TABLE pix_cobrancas ADD COLUMN crediario_ids_json TEXT NULL;",
+        "ALTER TABLE pix_cobrancas ADD COLUMN venda_avulsa_pedido TEXT NULL;",
         "ALTER TABLE championship_participants ADD COLUMN inscricao_expira_em TEXT NULL;",
         "ALTER TABLE championships ADD COLUMN formato TEXT NOT NULL DEFAULT 'Livre';",
         "ALTER TABLE championships ADD COLUMN codigo_entrada TEXT NULL;",
