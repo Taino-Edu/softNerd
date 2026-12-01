@@ -81,7 +81,8 @@ public static class Funcionalidades
             Nome:       "PDV: QR Code do Pix na hora de cobrar",
             OQueMuda:   "No PDV, venda no Pix (inteira ou numa parte do pagamento dividido) abre o QR Code do Inter com o valor certo, já com o " +
                         "desconto. A venda só entra quando o Pix cai — a tela confirma sozinha. Se a tela fechar antes, o robô do Pix registra " +
-                        "a venda quando o pagamento chegar. Fechar o QR sem receber cancela a cobrança no banco.",
+                        "a venda quando o pagamento chegar. Fechar o QR sem receber cancela a cobrança no banco. " +
+                        "Se o cliente já pagou por outro Pix, \"Já pagou por outro Pix\" finaliza sem QR (cancela o QR antes, se já tinha um).",
             SeDesligar: "Volta como era: \"Confirmar venda\" no Pix registra a venda na hora, sem QR (o cliente paga na chave da loja).",
             Padrao:     true,
             Desde:      "v1.103.0",
