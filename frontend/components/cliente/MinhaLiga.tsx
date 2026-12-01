@@ -8,6 +8,8 @@ import Link from 'next/link'
 import { ChevronRight, Loader2, Trophy } from 'lucide-react'
 import { ligaMensalApi, MinhaLigaDto, PeriodoLiga } from '@/lib/api'
 import SpriteDeck from '@/components/liga/SpriteDeck'
+import { tabelaDePontos, valeParticipacao } from '@/components/liga/admin/nomes'
+import { useFuncionalidade } from '@/lib/useFuncionalidade'
 
 const AZUL = '#1E4FD6'
 const MEDALHA = ['#F5C518', '#B8C4D6', '#D08A4E']
@@ -17,6 +19,7 @@ function dataCurta(iso: string) {
 }
 
 export default function MinhaLiga() {
+  const participacaoLigada = useFuncionalidade('liga-ponto-participacao')
   const [periodo, setPeriodo] = useState<PeriodoLiga>('mes')
   const [d, setD] = useState<MinhaLigaDto | null>(null)
   const [erro, setErro] = useState(false)
@@ -61,7 +64,7 @@ export default function MinhaLiga() {
         <div className="text-center py-4 space-y-2">
           <Trophy className="w-8 h-8 mx-auto text-gray-200" />
           <p className="text-sm text-gray-500">Você ainda não pontuou {periodo === 'mes' ? 'neste mês' : 'nesta temporada'}.</p>
-          <p className="text-xs text-gray-400">Cada etapa da liguinha vale pontos: 1º 10 · 2º 7 · 3º 5 · 4º 3 · demais 1.</p>
+          <p className="text-xs text-gray-400">Cada etapa da liguinha vale pontos: {tabelaDePontos(valeParticipacao(new Date().toISOString(), participacaoLigada))}.</p>
         </div>
       ) : (
         <>

@@ -2,7 +2,7 @@
 
 > Gerado por `python scripts/gerar-mapa.py` — não edite à mão, rode o script de novo.
 
-278 endpoints em 37 controllers. "Quem" = política de acesso (`AdminOnly` = admin/operador, `OwnerOnly` = só o dono, `logado` = qualquer usuário logado).
+281 endpoints em 37 controllers. "Quem" = política de acesso (`AdminOnly` = admin/operador, `OwnerOnly` = só o dono, `logado` = qualquer usuário logado).
 
 "Função no front" é a chamada em `frontend/lib/api/` (um arquivo por assunto); "Telas" são os arquivos que usam essa função (ou chamam a rota direto). Endpoint sem tela = só usado por robô, webhook, integração ou ninguém.
 
@@ -42,7 +42,7 @@
 - [Torneio](#torneio) (24)
 - [Upload](#upload) (3)
 - [User](#user) (15)
-- [VendaAvulsa](#vendaavulsa) (6)
+- [VendaAvulsa](#vendaavulsa) (9)
 - [Vigia](#vigia) (5)
 
 ## AiChat
@@ -563,12 +563,15 @@
 
 | Método | Rota | Quem | Ação (linha) | Função no front | Telas |
 |---|---|---|---|---|---|
-| POST | `/api/venda-avulsa` | AdminOnly | `Register` (45) | `vendaAvulsaApi.register` | `components/admin/PdvVenda.tsx` |
-| POST | `/api/venda-avulsa/backfill-costs` | AdminOnly | `BackfillCosts` (155) | `vendaAvulsaApi.backfillCosts` | `app/admin/financeiro/page.tsx` |
-| GET | `/api/venda-avulsa/by-date` | AdminOnly | `GetByDate` (84) | `vendaAvulsaApi.byDate` | `app/admin/venda-avulsa/page.tsx` |
-| GET | `/api/venda-avulsa/recent` | AdminOnly | `GetRecent` (72) | — | — |
-| POST | `/api/venda-avulsa/{id}/estornar` | AdminOnly | `Estornar` (127) | `vendaAvulsaApi.estornar` | `app/admin/venda-avulsa/page.tsx` |
-| PATCH | `/api/venda-avulsa/{id}/pagamento` | AdminOnly | `EditarPagamento` (106) | `vendaAvulsaApi.editarPagamento` | `app/admin/venda-avulsa/page.tsx` |
+| POST | `/api/venda-avulsa` | AdminOnly | `Register` (88) | `vendaAvulsaApi.register` | `components/admin/PdvVenda.tsx` |
+| POST | `/api/venda-avulsa/backfill-costs` | AdminOnly | `BackfillCosts` (198) | `vendaAvulsaApi.backfillCosts` | `app/admin/financeiro/page.tsx` |
+| GET | `/api/venda-avulsa/by-date` | AdminOnly | `GetByDate` (127) | `vendaAvulsaApi.byDate` | `app/admin/venda-avulsa/page.tsx` |
+| POST | `/api/venda-avulsa/pix` | AdminOnly | `GerarPix` (47) | `vendaAvulsaApi.gerarPix` | `components/admin/PdvVenda.tsx` |
+| POST | `/api/venda-avulsa/pix/{txid}/cancelar` | AdminOnly | `CancelarPix` (66) | `vendaAvulsaApi.cancelarPix` | `components/admin/PdvVenda.tsx` |
+| GET | `/api/venda-avulsa/pix/{txid}/status` | AdminOnly | `StatusPix` (60) | `vendaAvulsaApi.statusPix` | `components/admin/PdvVenda.tsx` |
+| GET | `/api/venda-avulsa/recent` | AdminOnly | `GetRecent` (115) | — | — |
+| POST | `/api/venda-avulsa/{id}/estornar` | AdminOnly | `Estornar` (170) | `vendaAvulsaApi.estornar` | `app/admin/venda-avulsa/page.tsx` |
+| PATCH | `/api/venda-avulsa/{id}/pagamento` | AdminOnly | `EditarPagamento` (149) | `vendaAvulsaApi.editarPagamento` | `app/admin/venda-avulsa/page.tsx` |
 
 ## Vigia
 

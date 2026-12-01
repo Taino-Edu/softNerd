@@ -165,6 +165,8 @@ public static class ServicosDaLoja
         // dá a baixa por origem (mesmo caminho dos controllers, com claim atômico no
         // banco pra reconciliação concorrente não aplicar efeito duas vezes).
         services.AddScoped<PedidoVendaService>();
+        services.AddScoped<PdvPixVendaService>();
+        services.AddScoped<PdvPixService>();
 
         // Vigia do sistema (Services/Vigia): gatilho novo = uma classe + uma linha aqui
         services.AddScoped<CardGameStore.Services.Vigia.VigiaService>();
@@ -177,6 +179,7 @@ public static class ServicosDaLoja
         services.AddScoped<CardGameStore.Services.Vigia.IVerificacaoVigia, CardGameStore.Services.Vigia.VerificacaoPixPedidoVencido>();
         services.AddScoped<CardGameStore.Services.Vigia.IVerificacaoVigia, CardGameStore.Services.Vigia.VerificacaoComandaEsquecida>();
         services.AddScoped<CardGameStore.Services.Vigia.IVerificacaoVigia, CardGameStore.Services.Vigia.VerificacaoPixComandaSemFechar>();
+        services.AddScoped<CardGameStore.Services.Vigia.IVerificacaoVigia, CardGameStore.Services.Vigia.VerificacaoPixPdvSemVenda>();
         services.AddScoped<CardGameStore.Services.Vigia.IVerificacaoVigia, CardGameStore.Services.Vigia.VerificacaoTorneioNaoEncerrado>();
         services.AddScoped<CardGameStore.Services.Vigia.IVerificacaoVigia, CardGameStore.Services.Vigia.VerificacaoRobosParados>();
         services.AddScoped<CardGameStore.Services.Vigia.IVerificacaoVigia, CardGameStore.Services.Vigia.VerificacaoCrediarioSemAviso>();

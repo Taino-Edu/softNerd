@@ -104,6 +104,8 @@ O banco usa `EnsureCreated` (sem migrations). Tabela/coluna nova em banco que j�
 | Singleton | `EncryptionService` | `CardGameStore/Services/Implementations/EncryptionService.cs` |
 | Scoped | `InterSyncService` | `CardGameStore/Services/Implementations/InterSyncService.cs` |
 | Scoped | `PedidoVendaService` | `CardGameStore/Services/Implementations/PedidoVendaService.cs` |
+| Scoped | `PdvPixVendaService` | `CardGameStore/Services/Implementations/PdvPixService.cs` |
+| Scoped | `PdvPixService` | `CardGameStore/Services/Implementations/PdvPixService.cs` |
 | Scoped | `CardGameStore.Services.Vigia.VigiaService` | `CardGameStore/Services/Vigia/VigiaService.cs` |
 | Scoped | `CardGameStore.Services.Vigia.IVerificacaoVigia → CardGameStore.Services.Vigia.VerificacaoPixPagoPedidoCancelado` | `CardGameStore/Services/Vigia/VerificacoesPedidos.cs` |
 | Scoped | `CardGameStore.Services.Vigia.IVerificacaoVigia → CardGameStore.Services.Vigia.VerificacaoPedidoPagoSemVenda` | `CardGameStore/Services/Vigia/VerificacoesPedidos.cs` |
@@ -114,6 +116,7 @@ O banco usa `EnsureCreated` (sem migrations). Tabela/coluna nova em banco que j�
 | Scoped | `CardGameStore.Services.Vigia.IVerificacaoVigia → CardGameStore.Services.Vigia.VerificacaoPixPedidoVencido` | `CardGameStore/Services/Vigia/VerificacoesPedidos.cs` |
 | Scoped | `CardGameStore.Services.Vigia.IVerificacaoVigia → CardGameStore.Services.Vigia.VerificacaoComandaEsquecida` | `CardGameStore/Services/Vigia/VerificacoesOperacao.cs` |
 | Scoped | `CardGameStore.Services.Vigia.IVerificacaoVigia → CardGameStore.Services.Vigia.VerificacaoPixComandaSemFechar` | `CardGameStore/Services/Vigia/VerificacoesOperacao.cs` |
+| Scoped | `CardGameStore.Services.Vigia.IVerificacaoVigia → CardGameStore.Services.Vigia.VerificacaoPixPdvSemVenda` | `CardGameStore/Services/Vigia/VerificacoesOperacao.cs` |
 | Scoped | `CardGameStore.Services.Vigia.IVerificacaoVigia → CardGameStore.Services.Vigia.VerificacaoTorneioNaoEncerrado` | `CardGameStore/Services/Vigia/VerificacoesOperacao.cs` |
 | Scoped | `CardGameStore.Services.Vigia.IVerificacaoVigia → CardGameStore.Services.Vigia.VerificacaoRobosParados` | `CardGameStore/Services/Vigia/VerificacoesOperacao.cs` |
 | Scoped | `CardGameStore.Services.Vigia.IVerificacaoVigia → CardGameStore.Services.Vigia.VerificacaoCrediarioSemAviso` | `CardGameStore/Services/Vigia/VerificacoesRotina.cs` |

@@ -1,12 +1,34 @@
 # Changelog — Santuário Nerd
 
-## [v1.103.0] — 2026-11-26
+## [v1.105.0] — 2026-12-01
 
 ### Restrições CHECK e conferência de integridade no PostgreSQL (PIM IV, etapa 7)
 - **Novo (banco):** 11 restrições CHECK para valores não negativos, quantidade de item e status de comanda, crediário, campeonato e rodada; valem para gravações novas e não relêem linhas antigas (`NOT VALID`)
 - **Novo (banco):** procedure `pr_conferir_integridade` conta referências órfãs e linhas antigas fora das regras, sem alterar dados de negócio
 - **Novo (API):** `POST /api/relatorios/banco/conferencia-integridade`, só do dono
 - Volta: `scripts/reverter-procedures-triggers.sql`
+
+## [v1.104.0] - 2026-11-30
+
+### Liga: ponto de participação para todos e desempate novo
+Pedido do Maikon. O ponto de participação só ia para quem ficava fora do Top 4: quem fazia 1º, 2º, 3º ou 4º lugar não ganhava o ponto de ter jogado.
+- **Ponto de participação para todos:** cada etapa jogada vale 1 ponto, somado à colocação. A tabela fica 1º = 11, 2º = 8, 3º = 6, 4º = 4 e os demais = 1.
+- **Vale desde novembro de 2026:** o ranking é somado na hora a partir das colocações gravadas, então novembro já aparece corrigido. Os meses antes disso ficam como foram premiados.
+- **Desempate (regra do Maikon, só com o que aconteceu no mês):** com pontos iguais, fica na frente quem **jogou mais etapas**. Se empatar também, quem **venceu mais etapas** (1º lugar na etapa inteira). Se empatar em tudo, os dois dividem a posição. Antes, depois das etapas jogadas o empate era decidido pela ordem alfabética do nome.
+- **Novembro:** Samuel (1º, 3º, 3º e 4º) e Lucas Cabral (1º, 1º, 4º e uma etapa fora do Top 4) ficam com 27 pontos cada, os dois com 4 etapas. O Cabral venceu 2 etapas e o Samuel 1, então o Cabral fica em 1º e o Samuel em 2º.
+- **No painel**, a prévia "+X pts na Liga" ao lançar colocações já usa a tabela nova. Se dois jogadores dividirem o topo, o cartão "Líder da Liga" mostra os dois.
+- **Com volta:** chave "Liga: ponto de participação pra todos". Desligada, a pontuação antiga volta em todos os meses (o desempate continua o mesmo).
+
+## [v1.103.0] - 2026-11-30
+
+### PDV: QR Code do Pix na hora de cobrar
+Pedido do Maikon: o PDV gerar o QR do Pix. Até aqui só a comanda gerava. No PDV, "Confirmar venda · Pix" registrava a venda direto, e o cliente pagava na chave da loja sem o sistema conferir.
+- **Cobrar no Pix:** com Pix na forma de pagamento, o botão vira **Cobrar no Pix** e abre o QR Code do Inter, com o copia-e-cola embaixo.
+- **Valor certo:** o QR cobra exatamente o que a venda vai gravar. Entram o preço de balcão, a promoção, o preço do tamanho/cor e o desconto. No pagamento dividido, o QR cobra só a parte do Pix, e o resto é recebido no balcão.
+- **A venda só entra quando o Pix cai:** a tela confere sozinha a cada 5 segundos. Quando o Pix cai, a venda é registrada e aparece o recibo. Se a tela fechar antes, o robô do Pix registra a venda quando o pagamento chegar.
+- **Fechou o QR sem receber:** a cobrança é cancelada no banco e a venda continua montada no PDV. Se o cliente pagou nesse meio-tempo, a venda entra normalmente.
+- **Plano B:** se o Inter não responder, ou se o Pix cair e a venda não entrar (ex.: o estoque acabou nesse meio-tempo), aparece **Registrar a venda sem QR**, que é o jeito de antes. O Vigia avisa se algum Pix do PDV foi pago e a venda não entrou.
+- **Com volta:** chave "PDV: QR Code do Pix na hora de cobrar". Desligada, o Pix volta a registrar a venda na hora, sem QR.
 
 ## [v1.102.0] - 2026-11-25
 

@@ -28,7 +28,7 @@ import TabelaTorneio from '@/components/liga/TabelaTorneio'
 import SpriteDeck from '@/components/liga/SpriteDeck'
 import JogadoresTorneio from '@/components/liga/admin/JogadoresTorneio'
 import HistoricoRodadas from '@/components/liga/admin/HistoricoRodadas'
-import { dataBR, pontosPorColocacao } from '@/components/liga/admin/nomes'
+import { dataBR, pontosPorColocacao, valeParticipacao } from '@/components/liga/admin/nomes'
 import { brlDeCentavos } from '@/lib/format'
 import Janela from '@/components/liga/admin/Janela'
 import EscolherEntrada from '@/components/liga/admin/EscolherEntrada'
@@ -74,6 +74,7 @@ function TorneioCentral() {
   // Campeonato avulso não soma na Liga; sem saber ainda, trata como Liga
   const somaNaLiga = (ch?.modalidade ?? 'Liga') === 'Liga'
   const separado = useFuncionalidade('campeonato-separado') === true
+  const participacaoLigada = useFuncionalidade('liga-ponto-participacao')
   // Campeonato avulso que não virou suíço: só inscrição e venda
   const avulso = !somaNaLiga && !suico
   const lancado = !!p && !suico && p.status === 'Finalizado' && !avulso
@@ -154,7 +155,7 @@ function TorneioCentral() {
       {aba === 'jogadores' && <JogadoresTorneio p={p} pago={(ch?.entryFeeInCents ?? 0) > 0} onMudou={recarregar} inscricao={avulso} jogo={ch?.game} />}
       {aba === 'rodadas' && <HistoricoRodadas id={id} rodadaAtual={p.rodadaAtual} />}
       {aba === 'classificacao' && (
-        lancado ? <Colocacao colocados={colocados} somaNaLiga={somaNaLiga} /> :
+        lancado ? <Colocacao colocados={colocados} somaNaLiga={somaNaLiga} participacao={valeParticipacao(ch?.startDate, participacaoLigada)} /> :
         p.classificacao.length > 0 ? <TabelaTorneio linhas={p.classificacao} grande /> :
         <p className="card text-sm text-gray-400">A classificação aparece depois da primeira rodada.</p>
       )}
@@ -163,7 +164,11 @@ function TorneioCentral() {
 }
 
 /** Colocação gravada (etapa lançada de fora ou campeonato comum) com os pontos da Liga. */
-function Colocacao({ colocados, somaNaLiga }: { colocados: ChampionshipParticipant[] | null; somaNaLiga: boolean }) {
+function Colocacao({ colocados, somaNaLiga, participacao }: {
+  colocados: ChampionshipParticipant[] | null; somaNaLiga: boolean
+  /** Regra nova da Liga (ponto de participação pra todos) vale pra esta etapa? */
+  participacao: boolean
+}) {
   if (!colocados) return <div className="flex justify-center py-10"><Loader2 className="w-6 h-6 text-brand-400 animate-spin" /></div>
   const ordem = [...colocados].sort((a, b) => (a.placement ?? 999) - (b.placement ?? 999))
   return (
@@ -178,7 +183,7 @@ function Colocacao({ colocados, somaNaLiga }: { colocados: ChampionshipParticipa
               <span className="block text-sm text-white truncate">{x.userName}</span>
               {x.deckName && <span className="block text-xs text-gray-400 truncate">{x.deckName}</span>}
             </span>
-            {x.placement && somaNaLiga && <span className="text-xs font-bold text-brand-400">+{pontosPorColocacao(x.placement)} pts na Liga</span>}
+            {x.placement && somaNaLiga && <span className="text-xs font-bold text-brand-400">+{pontosPorColocacao(x.placement, participacao)} pts na Liga</span>}
           </div>
         ))}
       </div>
