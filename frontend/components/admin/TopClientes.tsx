@@ -182,7 +182,7 @@ export function TopClientesFilterBar({
             onChange={e => onChange({ ...state, incluirPdv: e.target.checked })}
             className="accent-brand-500 w-3.5 h-3.5"
           />
-          Incluir vendas do caixa (PDV)
+          Incluir balcão (PDV), site e pré-venda
         </label>
         {!compact && (
           <label className="flex items-center gap-1.5 text-xs text-gray-400">

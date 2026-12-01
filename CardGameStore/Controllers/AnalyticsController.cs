@@ -181,6 +181,8 @@ public class AnalyticsController : ControllerBase
     // tudo desde sempre, só comandas, lista inteira):
     //   inicio/fim           — recorta gasto/visitas ao período (datas de Brasília)
     //   incluirPdv           — soma também as vendas avulsas identificadas com o cliente
+    //                          (balcão, pedido do site e pré-venda), separadas em GastoBalcao/
+    //                          GastoSite/GastoPreVenda. O relatório PDF de clientes liga sempre.
     //   filterPaymentMethod  — só o que foi pago naquela forma (1ª ou 2ª)
     //   limite               — corta em N clientes DEPOIS de ordenar por gasto
     //
@@ -247,19 +249,14 @@ public class AnalyticsController : ControllerBase
                 })
                 .ToListAsync();
 
-        var acumulado = estatisticas.ToDictionary(
-            e => e.UserId,
-            e => (Visitas: e.Visitas, GastoCents: e.GastoCents));
+        var comandasPorCliente = estatisticas.ToDictionary(e => e.UserId);
 
-        // ── Vendas avulsas do período (PDV / MongoDB) ─────────────────────────
-        if (incluirPdv)
-        {
-            foreach (var pdv in await _vendas.AgregarPorClienteAsync(ini, end, filterPaymentMethod))
-            {
-                acumulado.TryGetValue(pdv.UserId, out var atual);
-                acumulado[pdv.UserId] = (atual.Visitas + pdv.Compras, atual.GastoCents + pdv.GastoCents);
-            }
-        }
+        // ── Vendas avulsas do período (PDV, site e pré-venda / MongoDB) ───────
+        // Tudo que é VendaAvulsa com o cliente identificado: balcão, pedido do site e
+        // pré-venda. Venda de balcão sem cliente escolhido não tem a quem somar.
+        var avulsasPorCliente = incluirPdv
+            ? (await _vendas.AgregarPorClienteAsync(ini, end, filterPaymentMethod)).ToDictionary(v => v.UserId)
+            : new Dictionary<Guid, VendaAvulsaClienteAgregadoDto>();
 
         // ── Última compra, SEM recorte de período ─────────────────────────────
         // "Inativo" responde "sumiu?", que é sobre hoje — não sobre a janela que o admin
@@ -271,9 +268,11 @@ public class AnalyticsController : ControllerBase
 
         var insights = usuarios.Select(u =>
         {
-            acumulado.TryGetValue(u.Id, out var stats);
+            comandasPorCliente.TryGetValue(u.Id, out var cmd);
+            avulsasPorCliente.TryGetValue(u.Id, out var avs);
             DateTime? ultima = ultimaVisita.TryGetValue(u.Id, out var dt) ? dt : null;
-            var gasto = stats.GastoCents / 100m;
+            var visitas = (cmd?.Visitas ?? 0) + (avs?.Compras ?? 0);
+            var gasto   = ((cmd?.GastoCents ?? 0) + (avs?.GastoCents ?? 0)) / 100m;
             int? pontosVencemEm = u.PointsExpiresAt.HasValue
                 ? (int)Math.Round((u.PointsExpiresAt.Value - DateTime.UtcNow).TotalDays)
                 : null;
@@ -284,8 +283,12 @@ public class AnalyticsController : ControllerBase
                 Email         = u.Email,
                 WhatsApp      = u.WhatsApp,
                 GastoTotal    = gasto,
-                TicketMedio   = stats.Visitas > 0 ? Math.Round(gasto / stats.Visitas, 2) : 0,
-                NumVisitas    = stats.Visitas,
+                GastoComandas = (cmd?.GastoCents ?? 0) / 100m,
+                GastoBalcao   = (avs?.BalcaoCents ?? 0) / 100m,
+                GastoSite     = (avs?.SiteCents ?? 0) / 100m,
+                GastoPreVenda = (avs?.PreVendaCents ?? 0) / 100m,
+                TicketMedio   = visitas > 0 ? Math.Round(gasto / visitas, 2) : 0,
+                NumVisitas    = visitas,
                 UltimaVisita  = ultima,
                 Inativo30     = ultima == null || ultima < ha30Dias,
                 Pontos        = u.PointsBalance,

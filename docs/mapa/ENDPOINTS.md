@@ -59,10 +59,10 @@
 
 | Método | Rota | Quem | Ação (linha) | Função no front | Telas |
 |---|---|---|---|---|---|
-| GET | `/api/analytics/clientes` | AdminOnly | `GetClienteInsights` (191) | `analyticsApi.clientes` | `app/admin/relatorios/page.tsx`<br>`app/admin/usuarios/page.tsx`<br>`components/admin/TopClientes.tsx` |
+| GET | `/api/analytics/clientes` | AdminOnly | `GetClienteInsights` (193) | `analyticsApi.clientes` | `app/admin/relatorios/page.tsx`<br>`app/admin/usuarios/page.tsx`<br>`components/admin/TopClientes.tsx` |
 | GET | `/api/analytics/dashboard` | AdminOnly | `GetDashboard` (46) | — | — |
-| GET | `/api/analytics/extrato` | AdminOnly | `Extrato` (788) | `analyticsApi.extrato` | `app/admin/financeiro/page.tsx` |
-| GET | `/api/analytics/financeiro` | AdminOnly | `GetFinanceiro` (371) | `analyticsApi.financeiro` | `app/admin/dashboard/page.tsx`<br>`app/admin/financeiro/page.tsx`<br>`app/admin/relatorios/page.tsx` |
+| GET | `/api/analytics/extrato` | AdminOnly | `Extrato` (791) | `analyticsApi.extrato` | `app/admin/financeiro/page.tsx` |
+| GET | `/api/analytics/financeiro` | AdminOnly | `GetFinanceiro` (374) | `analyticsApi.financeiro` | `app/admin/dashboard/page.tsx`<br>`app/admin/financeiro/page.tsx`<br>`app/admin/relatorios/page.tsx` |
 
 ## Announcement
 
@@ -175,23 +175,23 @@
 | POST | `/api/comanda/admin-open` | AdminOnly | `AdminOpenComanda` (67) | `comandaApi.adminOpen` | `app/admin/dashboard/page.tsx` |
 | GET | `/api/comanda/dashboard` | AdminOnly | `GetDashboard` (128) | `comandaApi.dashboard` | `app/admin/dashboard/page.tsx`<br>`app/admin/relatorios/page.tsx` |
 | GET | `/api/comanda/history` | AdminOnly | `GetHistory` (138) | `comandaApi.history` | `app/admin/dashboard/page.tsx` |
-| GET | `/api/comanda/my` | logado | `GetMyComanda` (169) | `comandaApi.myComanda` | `app/cliente/page.tsx`<br>`app/cliente/perfil/page.tsx`<br>`app/liga/jogar/page.tsx`<br>`app/mesa/[mesa]/page.tsx` |
-| GET | `/api/comanda/my-history` | logado | `GetMyHistory` (158) | `comandaApi.myHistory` | `app/cliente/perfil/page.tsx` |
-| GET | `/api/comanda/my/pix` | logado | `GetMinhaCobrancaPix` (449) | `comandaApi.meuPix` | `app/cliente/page.tsx` |
-| POST | `/api/comanda/my/pix/verificar` | logado | `VerificarMinhaCobrancaPix` (462) | `comandaApi.verificarMeuPix` | `app/cliente/page.tsx` |
+| GET | `/api/comanda/my` | logado | `GetMyComanda` (176) | `comandaApi.myComanda` | `app/cliente/page.tsx`<br>`app/cliente/perfil/page.tsx`<br>`app/liga/jogar/page.tsx`<br>`app/mesa/[mesa]/page.tsx` |
+| GET | `/api/comanda/my-history` | logado | `GetMyHistory` (163) | `comandaApi.myHistory` | `app/cliente/perfil/page.tsx` |
+| GET | `/api/comanda/my/pix` | logado | `GetMinhaCobrancaPix` (456) | `comandaApi.meuPix` | `app/cliente/page.tsx` |
+| POST | `/api/comanda/my/pix/verificar` | logado | `VerificarMinhaCobrancaPix` (469) | `comandaApi.verificarMeuPix` | `app/cliente/page.tsx` |
 | GET | `/api/comanda/pela-conta` | papéis Customer | `PelaContaStatus` (107) | `comandaApi.pelaConta` | `components/cliente/AbrirComandaPelaConta.tsx` |
 | GET | `/api/comanda/{id:guid}` | AdminOnly | `GetById` (149) | — | — |
-| DELETE | `/api/comanda/{id:guid}/apply-points` | logado | `RemovePoints` (334) | `comandaApi.removePoints` | `app/admin/dashboard/page.tsx`<br>`app/cliente/page.tsx` |
-| POST | `/api/comanda/{id:guid}/apply-points` | logado | `ApplyPoints` (312) | `comandaApi.applyPoints` | `app/cliente/page.tsx` |
-| PUT | `/api/comanda/{id:guid}/cancel` | AdminOnly | `Cancel` (254) | `comandaApi.cancel` | `app/admin/dashboard/page.tsx` |
-| PUT | `/api/comanda/{id:guid}/close` | AdminOnly | `Close` (229) | `comandaApi.close` | `app/admin/dashboard/page.tsx` |
-| PUT | `/api/comanda/{id:guid}/editar` | AdminOnly | `EditarComanda` (296) | `comandaApi.editar` | `app/admin/dashboard/page.tsx` |
-| POST | `/api/comanda/{id:guid}/estornar` | AdminOnly | `Estornar` (269) | `comandaApi.estornar` | `app/admin/dashboard/page.tsx` |
-| POST | `/api/comanda/{id:guid}/items` | logado | `AddItem` (180) | `comandaApi.addItem` | `app/cliente/page.tsx`<br>`components/admin/ComandaLancamento.tsx` |
-| DELETE | `/api/comanda/{id:guid}/items/{itemId:guid}` | AdminOnly | `RemoveItem` (199) | `comandaApi.removeItem` | `app/admin/dashboard/page.tsx` |
-| PATCH | `/api/comanda/{id:guid}/items/{itemId:guid}` | AdminOnly | `UpdateItem` (211) | `comandaApi.updateItem` | `app/admin/dashboard/page.tsx` |
-| POST | `/api/comanda/{id:guid}/pix` | AdminOnly | `GerarCobrancaPix` (355) | `comandaApi.gerarPix` | `app/admin/dashboard/page.tsx` |
-| GET | `/api/comanda/{id:guid}/pix/{txid}/status` | AdminOnly | `ConsultarCobrancaPix` (438) | `comandaApi.statusPix` | `app/admin/dashboard/page.tsx` |
+| DELETE | `/api/comanda/{id:guid}/apply-points` | logado | `RemovePoints` (341) | `comandaApi.removePoints` | `app/admin/dashboard/page.tsx`<br>`app/cliente/page.tsx` |
+| POST | `/api/comanda/{id:guid}/apply-points` | logado | `ApplyPoints` (319) | `comandaApi.applyPoints` | `app/cliente/page.tsx` |
+| PUT | `/api/comanda/{id:guid}/cancel` | AdminOnly | `Cancel` (261) | `comandaApi.cancel` | `app/admin/dashboard/page.tsx` |
+| PUT | `/api/comanda/{id:guid}/close` | AdminOnly | `Close` (236) | `comandaApi.close` | `app/admin/dashboard/page.tsx` |
+| PUT | `/api/comanda/{id:guid}/editar` | AdminOnly | `EditarComanda` (303) | `comandaApi.editar` | `app/admin/dashboard/page.tsx` |
+| POST | `/api/comanda/{id:guid}/estornar` | AdminOnly | `Estornar` (276) | `comandaApi.estornar` | `app/admin/dashboard/page.tsx` |
+| POST | `/api/comanda/{id:guid}/items` | logado | `AddItem` (187) | `comandaApi.addItem` | `app/cliente/page.tsx`<br>`components/admin/ComandaLancamento.tsx` |
+| DELETE | `/api/comanda/{id:guid}/items/{itemId:guid}` | AdminOnly | `RemoveItem` (206) | `comandaApi.removeItem` | `app/admin/dashboard/page.tsx` |
+| PATCH | `/api/comanda/{id:guid}/items/{itemId:guid}` | AdminOnly | `UpdateItem` (218) | `comandaApi.updateItem` | `app/admin/dashboard/page.tsx` |
+| POST | `/api/comanda/{id:guid}/pix` | AdminOnly | `GerarCobrancaPix` (362) | `comandaApi.gerarPix` | `app/admin/dashboard/page.tsx` |
+| GET | `/api/comanda/{id:guid}/pix/{txid}/status` | AdminOnly | `ConsultarCobrancaPix` (445) | `comandaApi.statusPix` | `app/admin/dashboard/page.tsx` |
 
 ## ContasReceber
 
@@ -546,14 +546,14 @@
 | DELETE | `/api/user/me` | CustomerOrAdmin | `DeleteMe` (135) | `userApi.deleteMe` | — |
 | GET | `/api/user/me` | logado | `GetMe` (90) | `userApi.me` | `app/cliente/decks/[id]/page.tsx`<br>`app/cliente/page.tsx`<br>`app/cliente/perfil/page.tsx`<br>`app/produtos/[id]/page.tsx`<br>`components/CompleteProfileGuard.tsx` |
 | PUT | `/api/user/me` | CustomerOrAdmin | `UpdateMe` (105) | `userApi.updateMe` | `app/cliente/perfil/page.tsx` |
-| GET | `/api/user/me/preferences` | logado | `GetPreferences` (416) | `userApi.getPreferences` | `contexts/PreferencesContext.tsx` |
-| PUT | `/api/user/me/preferences` | logado | `UpdatePreferences` (432) | `userApi.updatePreferences` | `contexts/PreferencesContext.tsx` |
-| DELETE | `/api/user/{id:guid}` | AdminOnly | `DeleteUser` (500) | `userApi.adminDelete` | `app/admin/usuarios/page.tsx` |
+| GET | `/api/user/me/preferences` | logado | `GetPreferences` (426) | `userApi.getPreferences` | `contexts/PreferencesContext.tsx` |
+| PUT | `/api/user/me/preferences` | logado | `UpdatePreferences` (442) | `userApi.updatePreferences` | `contexts/PreferencesContext.tsx` |
+| DELETE | `/api/user/{id:guid}` | AdminOnly | `DeleteUser` (510) | `userApi.adminDelete` | `app/admin/usuarios/page.tsx` |
 | GET | `/api/user/{id:guid}` | AdminOnly | `GetById` (159) | `userApi.getById` | `components/admin/PdvVenda.tsx` |
 | PUT | `/api/user/{id:guid}` | AdminOnly | `AdminUpdateUser` (226) | `userApi.adminUpdate` | `app/admin/usuarios/page.tsx` |
 | POST | `/api/user/{id:guid}/balance` | AdminOnly | `AdjustBalance` (203) | `userApi.adjustBalance` | `app/admin/usuarios/page.tsx` |
 | GET | `/api/user/{id:guid}/historico` | AdminOnly | `GetHistorico` (279) | `userApi.historico` | `app/admin/usuarios/page.tsx` |
-| PUT | `/api/user/{id:guid}/perfil` | AdminOnly | `AtualizarPerfil` (453) | `userApi.adminUpdatePerfil` | `app/admin/usuarios/page.tsx` |
+| PUT | `/api/user/{id:guid}/perfil` | AdminOnly | `AtualizarPerfil` (463) | `userApi.adminUpdatePerfil` | `app/admin/usuarios/page.tsx` |
 | POST | `/api/user/{id:guid}/points` | AdminOnly | `AddPoints` (177) | `userApi.addPoints` | `app/admin/usuarios/page.tsx` |
 | PUT | `/api/user/{id:guid}/reset-password` | AdminOnly | `AdminResetPassword` (253) | `userApi.adminResetPassword` | `app/admin/usuarios/page.tsx` |
 

@@ -1,6 +1,6 @@
 # Changelog — Santuário Nerd
 
-## [v1.105.1] - 2026-12-01
+## [v1.105.4] - 2026-12-01
 
 ### Segurança: headers de proteção nas páginas do site
 O Taino olhou a resposta do site com `curl -I` e viu que as páginas diziam qual tecnologia rodava (`X-Powered-By: Next.js`) e não mandavam nenhum header de segurança. A API já mandava os dela, mas eles só valem para o que a API responde. As páginas vêm direto do front.
@@ -9,6 +9,28 @@ O Taino olhou a resposta do site com `curl -I` e viu que as páginas diziam qual
 - **Câmera e localização só para o próprio site** (`Permissions-Policy`): o leitor de código de barras do PDV e do estoque e a trava de local da comanda continuam funcionando. Microfone, pagamento pelo navegador e USB ficam desligados.
 - **Ficou para depois:** a política de conteúdo (CSP) das páginas. Ela precisa ser testada antes em modo só-aviso, por causa do QR do Pix, das fontes e das fotos das cartas.
 - Nada muda na tela.
+
+## [v1.105.3] — 2026-12-01
+
+### Relatório de clientes (PDF): o gasto soma todas as compras do cliente
+O Maikon viu que o relatório de clientes não somava todas as compras: só o Paulo parecia certo, e os outros clientes mostravam a compra mais recente na data, mas não no gasto.
+- **O que acontecia:** o PDF somava só **comandas**. Compra no balcão (PDV) com o cliente escolhido, pedido do site e pré-venda ficavam de fora do gasto, mas entravam na "última compra". Por isso a data aparecia certa e o valor não. Quem compra quase só em comanda, como o Paulo, já aparecia certo.
+- **Agora** o gasto soma comanda, balcão, pedidos do site e pré-venda já pagos. O PDF mostra quanto veio de cada um (colunas e cartões **Comandas, Balcão, Site e Pré-venda**), e as quatro somam o Gasto Total.
+- **Continua de fora:** estornos e venda de balcão feita sem escolher o cliente (não tem a quem somar).
+- Em **Análises de Clientes** e no **Top Clientes** do painel, a caixa "Incluir vendas do caixa" passa a se chamar "Incluir balcão (PDV), site e pré-venda", que é o que ela sempre somou.
+
+### Ficha do cliente e área do cliente
+- **Ficha do cliente (Clientes → Ver Histórico):** embaixo do Total Gasto aparece quanto veio de Comandas, Balcão, Site e Pré-venda, igual ao relatório. A aba "Caixa (PDV)" virou **"Balcão e site"**, e cada compra mostra se foi no balcão, pelo site ou pré-venda.
+- **Ficha do cliente:** a lista de comandas parava nas 50 primeiras sem avisar. Agora o número da aba é o total de comandas, e um botão "Carregar mais" traz as outras.
+- **Área do cliente (Minha Conta):** o histórico mostrava só as **20 últimas comandas**, enquanto as compras de balcão e do site vinham todas. Quem vem muito à loja via as comandas antigas sumirem, e o "Gasto no Mês" podia ficar sem algumas. Agora vêm todas.
+
+## [v1.105.2] — 2026-12-01
+
+### Relatório financeiro (PDF): pedidos do site e pré-venda aparecem na origem da receita
+O Taino percebeu no relatório de novembro que a tabela "Origem da Receita" não fechava com a Receita Total: só tinha Comandas e Venda Avulsa (R$ 63.226,31 de R$ 91.115,83).
+- **A Receita Total já estava certa:** ela sempre somou os pedidos do site e a pré-venda. Só o PDF não mostrava essas duas linhas.
+- **Origem da Receita** agora lista Comandas, Venda Avulsa (Balcão), Pedidos do Site e Pré-venda (Site), e as porcentagens somam 100%.
+- **No detalhe por forma de pagamento**, venda do site e de pré-venda aparecem como "Site" e "Pré-venda", e não mais como "Balcão".
 
 ## [v1.105.0] — 2026-12-01
 

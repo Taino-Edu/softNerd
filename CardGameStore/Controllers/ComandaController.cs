@@ -153,14 +153,21 @@ public class ComandaController : ControllerBase
     }
 
     /// <summary>Histórico de comandas fechadas/canceladas do cliente autenticado.</summary>
+    /// <remarks>
+    /// Antes vinham só as 20 últimas, enquanto as compras de balcão/site vinham todas: quem
+    /// frequenta muito via as comandas antigas sumirem do histórico (e o "Gasto no Mês" podia
+    /// ficar sem as mais velhas do mês). O teto alto só protege contra lista sem fim.
+    /// </remarks>
     [HttpGet("my-history")]
     [ProducesResponseType(typeof(IEnumerable<ComandaDto>), 200)]
     public async Task<IActionResult> GetMyHistory()
     {
         var userId = GetUserId();
-        var result = await _service.GetUserHistoryAsync(userId);
+        var result = await _service.GetUserHistoryAsync(userId, HistoricoDoClienteLimite);
         return Ok(result);
     }
+
+    internal const int HistoricoDoClienteLimite = 1000;
 
     /// <summary>Retorna a comanda ativa do cliente autenticado.</summary>
     [HttpGet("my")]
