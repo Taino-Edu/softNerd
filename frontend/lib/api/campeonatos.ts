@@ -125,6 +125,10 @@ export const timerApi = {
 // ── Liga Mensal (ranking agregado dos campeonatos semanais) ───────────────────
 
 export interface LigaMensalRankingDto {
+  /** Posição. Desempate: mais etapas jogadas, depois mais etapas vencidas; empatado em tudo divide (1º, 1º, 3º). */
+  position: number
+  /** Etapas vencidas (1º lugar) no período. */
+  titles: number
   /** Pokémon preferido (foto no ranking); sem ele, a foto sai do deck. */
   pokemon?: string | null; shiny?: boolean
   userId: string

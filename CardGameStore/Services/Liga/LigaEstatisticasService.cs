@@ -123,6 +123,7 @@ public class LigaEstatisticasService(AppDbContext db)
     public async Task<MinhaLigaDto> MinhaLigaAsync(Guid userId, string? periodo, int? ano, int? mes, DateTime? dia)
     {
         var geral = await EstatisticasAsync(periodo, ano, mes, dia);
+        var regra = await RegraDePontosLiga.CarregarAsync(db);
         var inicioUtc = Brasilia.DiaUtc(geral.Inicio).InicioUtc;
         var fimUtc = Brasilia.DiaUtc(geral.Fim.AddDays(1)).InicioUtc;
 
@@ -194,7 +195,7 @@ public class LigaEstatisticasService(AppDbContext db)
             {
                 Id = x.ChampionshipId, Nome = x.Championship.Name, Data = x.Championship.StartDate,
                 Colocacao = x.Placement!.Value, Jogadores = tamanhos.GetValueOrDefault(x.ChampionshipId),
-                Pontos = LigaMensalService.PontosPorColocacao(x.Placement!.Value), Deck = x.DeckName,
+                Pontos = regra.Pontos(x.Placement!.Value, x.Championship.StartDate), Deck = x.DeckName,
             }).ToList(),
         };
     }
@@ -273,8 +274,10 @@ public class LigaEstatisticasService(AppDbContext db)
             .Where(e => e.Ano == inicio.Year && (p == "ano" || e.Mes == inicio.Month))
             .ToListAsync();
 
-        // Ranking: o mesmo da Liga Mensal (pontos 10/7/5/3/1, mesmo jogador = mesma linha, manual pelo nome)
-        var ranking = LigaMensalService.Ordenar(LigaMensalService.RankingPorJogador(participantes, manuais));
+        // Ranking: o mesmo da Liga Mensal (RegraDePontosLiga, mesmo jogador = mesma linha, manual pelo nome,
+        // desempate por etapas jogadas e depois etapas vencidas)
+        var ranking = LigaMensalService.Ordenar(LigaMensalService.RankingPorJogador(
+            participantes, manuais, await RegraDePontosLiga.CarregarAsync(db)));
 
         // Partidas do suíço dessas etapas (bye não é partida)
         var etapaIds = participantes.Select(x => x.ChampionshipId).Distinct().ToList();
@@ -340,7 +343,7 @@ public class LigaEstatisticasService(AppDbContext db)
                 .FirstOrDefault();
             return new LigaJogadorStatsDto
             {
-                Posicao = i + 1, UserId = r.UserId, Nome = r.PlayerName, Pontos = r.TotalPoints,
+                Posicao = r.Position, UserId = r.UserId, Nome = r.PlayerName, Pontos = r.TotalPoints,
                 Etapas = r.EventsPlayed, MelhorColocacao = r.BestPlacement, Decks = r.Decks,
                 Titulos = minhas?.Count(x => x.Placement == 1) ?? 0,
                 Top4 = minhas?.Count(x => x.Placement <= 4) ?? 0,

@@ -9,6 +9,8 @@ import { ligaMensalApi, siteConfigApi, LigaMensalDto, LigaMensalMesDto, LigaEsta
 import { mixHex } from '@/lib/colors'
 import SpriteDeck from '@/components/liga/SpriteDeck'
 import AvatarJogador from '@/components/liga/AvatarJogador'
+import { tabelaDePontos, valeParticipacaoNoMes } from '@/components/liga/admin/nomes'
+import { useFuncionalidade } from '@/lib/useFuncionalidade'
 
 const PODIO = [
   { cor: '#F5C518', texto: '#D29E00', fundo: 'rgba(245,197,24,0.16)', rotulo: '1º' },
@@ -29,6 +31,7 @@ export default function LigaMensalPage() {
   const [meses, setMeses] = useState<LigaMensalMesDto[]>([])
   const [loading, setLoading] = useState(true)
   const [selecionado, setSelecionado] = useState<string>('') // "ano-mes"
+  const participacaoLigada = useFuncionalidade('liga-ponto-participacao')
   const [cor, setCor] = useState('#1E4FD6')
 
   useEffect(() => {
@@ -125,7 +128,8 @@ export default function LigaMensalPage() {
             Pontuação dos campeonatos da semana.
           </p>
           <p className={`${pixel.className} mt-4 text-[9px] sm:text-[10px] leading-relaxed`} style={{ color: 'rgba(255,255,255,0.75)' }}>
-            1º 10 PTS · 2º 7 · 3º 5 · 4º 3 · DEMAIS 1
+            {/* Tabela do mês escolhido: desde nov/2026 o Top 4 também ganha o ponto de participação */}
+            {tabelaDePontos(valeParticipacaoNoMes(data?.ano, data?.mes, participacaoLigada)).toUpperCase().replace(/^(1º \d+)/, '$1 PTS')}
           </p>
           {stats && stats.resumo.etapas > 0 && (
             <div className="mt-5 inline-flex flex-wrap justify-center gap-x-5 gap-y-1 text-xs font-semibold" style={{ color: 'rgba(255,255,255,0.9)' }}>
@@ -181,7 +185,8 @@ export default function LigaMensalPage() {
                 {[1, 0, 2].map(pos => {
                   const r = top3[pos]
                   if (!r) return <div key={pos} />
-                  const p = PODIO[pos]
+                  // Cor e rótulo pela posição (empate divide: dois "1º"); o lugar no pódio segue a lista
+                  const p = PODIO[r.position - 1] ?? PODIO[pos]
                   const altura = pos === 0 ? 'pt-6 pb-5 sm:pt-8 sm:pb-7' : 'pt-4 pb-4 sm:pt-6 sm:pb-5'
                   return (
                     <div key={r.userId}
@@ -211,15 +216,15 @@ export default function LigaMensalPage() {
               <section>
                 <h2 className={`${pixel.className} text-[11px] text-brand-400 mb-3`}>CLASSIFICAÇÃO</h2>
                 <div className="space-y-2">
-                  {ranking.map((r, i) => {
-                    const p = PODIO[i]
+                  {ranking.map(r => {
+                    const p = PODIO[r.position - 1]
                     return (
                       <div key={r.userId}
                         className="bg-surface-800 rounded-xl px-3 sm:px-4 py-3 border flex items-center gap-3"
                         style={{ borderColor: p ? p.cor + '66' : undefined }}>
                         <span className={`${pixel.className} w-8 h-8 shrink-0 rounded-lg flex items-center justify-center text-[10px]`}
                           style={p ? { backgroundColor: p.fundo, color: p.texto } : undefined}>
-                          {i + 1}
+                          {r.position}
                         </span>
                         {/* Largura fixa: deck com dois sprites não empurra o nome */}
                         <span className="w-14 shrink-0 flex justify-center"><AvatarJogador pokemon={r.pokemon} shiny={r.shiny} deck={r.decks[0]} tamanho={40} /></span>

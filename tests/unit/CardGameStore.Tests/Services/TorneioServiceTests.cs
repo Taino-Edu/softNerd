@@ -275,8 +275,9 @@ public class TorneioServiceTests
         var liga = await new LigaMensalService(amb.Db).RankingAsync(hoje.Year, hoje.Month);
 
         liga.Ranking.Select(l => (l.UserId, l.TotalPoints, l.EventsPlayed)).Should().Equal(
-            tabela.Select(l => (l.UserId, LigaMensalService.PontosPorColocacao(l.Posicao), 1)));
-        liga.Ranking.Select(l => l.TotalPoints).Should().Equal(10, 7, 5, 3);
+            tabela.Select(l => (l.UserId, RegraDePontosLiga.ComParticipacao(l.Posicao), 1)));
+        // Torneio de hoje (depois de nov/2026): colocação + 1 de participação
+        liga.Ranking.Select(l => l.TotalPoints).Should().Equal(11, 8, 6, 4);
     }
 
     // ── Pedidos do Maikon (13/10/2026) ───────────────────────────────────────
