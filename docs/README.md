@@ -13,6 +13,8 @@
 | [planejamento/BACKLOG.md](planejamento/BACKLOG.md) | Backlog vivo: em andamento, esperando alguém, na fila e feito no mês |
 | [planejamento/HISTORICO.md](planejamento/HISTORICO.md) | O que foi feito nos meses anteriores (sai do backlog na virada do mês) |
 | [pim/ANALISE-PIM-IV.md](pim/ANALISE-PIM-IV.md) | O que o sistema já atende do manual do PIM IV e o que falta |
+| [pim/GUIA-ESCRITA-PIM-IV.md](pim/GUIA-ESCRITA-PIM-IV.md) | Guia para escrever o trabalho do PIM IV |
+| [pim/banco/](pim/banco/mer.md) | MER, modelo lógico e físico e o esquema completo, gerados do banco |
 
 Fora desta pasta:
 

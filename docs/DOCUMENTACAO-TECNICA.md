@@ -1,6 +1,6 @@
 # softNerd — Documentação técnica
 
-> Referência para quem vai rodar ou mexer no sistema. Conferida contra o código em **01/12/2026** (v1.104.1).
+> Referência para quem vai rodar ou mexer no sistema. Conferida contra o código em **01/12/2026** (v1.105.0).
 > O que mudou em cada versão fica no [CHANGELOG](../frontend/public/CHANGELOG.md). Listas que mudam toda
 > semana (endpoints, telas, componentes, tabelas) **não** são copiadas aqui: são geradas do código em
 > [mapa/](mapa/README.md) (`python scripts/gerar-mapa.py`).
@@ -94,7 +94,9 @@ cd frontend && npm ci && npm run dev
   rodam em **todo** startup e precisam ser idempotentes. Passo a passo em [mapa/README.md](mapa/README.md#banco-de-dados-tabela-ou-coluna-nova).
 - 38 tabelas no PostgreSQL ([mapa/BACKEND.md](mapa/BACKEND.md)) + `estoque_movimentos` (criada pelo SQL).
 - **Triggers:** `updated_at` em 12 tabelas; auditoria de estoque. **Funções:** `fn_estoque_baixo`,
-  `fn_fechamento_comandas`, `fn_saldo_crediario`. **Procedure:** `pr_manutencao_banco`. Expostas em
+  `fn_fechamento_comandas`, `fn_saldo_crediario`. **Procedures:** `pr_manutencao_banco` e `pr_conferir_integridade`
+  (conta referências órfãs e linhas fora das regras, sem mexer em dado de negócio). **CHECK:** 11 restrições
+  (`NOT VALID`: valem para gravações novas) para valores não negativos, quantidade e status. Expostas em
   `/api/relatorios/banco/*` (501 no SQLite). Reverter: `scripts/reverter-procedures-triggers.sql`.
 - MongoDB guarda as vendas do balcão (`VendaAvulsa`) e o cache de cartas; a retirada do Mongo está planejada.
 

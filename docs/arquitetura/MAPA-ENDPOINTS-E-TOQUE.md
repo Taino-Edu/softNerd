@@ -1,6 +1,6 @@
 # Mapa de endpoints e de pontos de contato
 
-> Conferido contra o código do `main` em **01/12/2026** (v1.104.1). A lista completa, rota por rota, com quem pode
+> Conferido contra o código do `main` em **01/12/2026** (v1.105.0). A lista completa, rota por rota, com quem pode
 > chamar, a função do front e as telas que usam, é gerada do código em [../mapa/ENDPOINTS.md](../mapa/ENDPOINTS.md)
 > (`python scripts/gerar-mapa.py`). Este documento é a **visão por cima**: superfície da API agrupada por
 > assunto e por nível de acesso, e os pontos onde cada pessoa encosta no sistema.
@@ -11,10 +11,10 @@
 
 | | Quantidade |
 |---|---|
-| Endpoints REST | **280** em 37 controllers |
+| Endpoints REST | **281** em 37 controllers |
 | Hubs de tempo real (SignalR) | 2 — `/hubs/comanda`, `/hubs/torneio` |
 | Saúde | `/health` (público, sem limite de requisições) |
-| Endpoints sem tela no front | 23 (robôs, integrações, app Android ou só pela API) |
+| Endpoints sem tela no front | 24 (robôs, integrações, app Android ou só pela API) |
 
 ### 1.2 Por nível de acesso
 
@@ -25,7 +25,7 @@
 | **CustomerOrAdmin** + papel **Customer** | 7 | Área do cliente (compras, Pokémon preferido, abrir comanda na mesa ou pela própria conta) |
 | **AdminOnly** | 149 | Dono **e** operador; o operador ainda passa pelo mapa de permissões por rota (`OperatorPermissionMiddleware`) |
 | papéis **Admin, Operator** | 15 | Relógio de rodada, catálogo e preço de referência das cartas (`/api/product/catalogo-cartas/*`) e a lista de produtos do painel |
-| **OwnerOnly** + papel **Admin** | 11 | Só o dono: perfis de operador, chaves de funcionalidade, manutenção do banco, cobrança em campeonato |
+| **OwnerOnly** + papel **Admin** | 12 | Só o dono: perfis de operador, chaves de funcionalidade, manutenção do banco, cobrança em campeonato |
 
 ### 1.3 Por assunto
 

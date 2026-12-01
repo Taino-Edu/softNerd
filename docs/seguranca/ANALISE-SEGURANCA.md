@@ -1,6 +1,6 @@
 # Análise de segurança — Santuário Nerd
 
-> Feita em **11/11/2026** sobre o código do `main` (v1.86.0) e **revista em 01/12/2026** (v1.104.1: rotas novas,
+> Feita em **11/11/2026** sobre o código do `main` (v1.86.0) e **revista em 01/12/2026** (v1.105.0: rotas novas,
 > comanda pela conta, alertas do GitHub). Base: a configuração de produção do repositório (`deploy/`), os alertas
 > abertos do GitHub (CodeQL e Dependabot) e uma revisão manual das rotas públicas.
 > Não inclui teste de invasão na produção. O repositório é **público**: falha ainda aberta e explorável
@@ -46,7 +46,7 @@ flowchart LR
     net(["Internet"]) --> cf["Cloudflare<br/>TLS, proxy"]
     cf --> ng["nginx :80/:443<br/>(firewall: só Cloudflare)"]
     ng --> fe["Next.js — 63 telas"]
-    ng --> api["API — 38 rotas públicas<br/>+ 242 com login<br/>+ 2 hubs + /health"]
+    ng --> api["API — 38 rotas públicas<br/>+ 243 com login<br/>+ 2 hubs + /health"]
     net --> ssh["SSH :22<br/>só chave"]
     api --> ext["Saída: Inter (mTLS), Resend,<br/>Gemini, APIs de cartas e tcgcsv,<br/>cotação (Banco Central, AwesomeAPI), Web Push"]
 ```

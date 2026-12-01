@@ -1,7 +1,7 @@
 # Elicitação de requisitos — Santuário Nerd
 
-> Levantamento consolidado em **11/11/2026** e atualizado em **01/12/2026** (v1.104.1) a partir do que foi pedido,
-> observado e entregue desde a v1.0.0 (01/03/2026). São 188 versões no [CHANGELOG](../../frontend/public/CHANGELOG.md), cada uma uma
+> Levantamento consolidado em **11/11/2026** e atualizado em **01/12/2026** (v1.105.0) a partir do que foi pedido,
+> observado e entregue desde a v1.0.0 (01/03/2026). São 189 versões no [CHANGELOG](../../frontend/public/CHANGELOG.md), cada uma uma
 > rodada de validação com a loja. O status de cada requisito foi conferido no código do `main`.
 > Pedidos que ainda não saíram do papel ficam no [BACKLOG](../planejamento/BACKLOG.md).
 
@@ -108,7 +108,7 @@ Status: ✅ no ar · 🔸 parcial · ⏳ pendente.
 | RF23 | Avisos de vencimento do crediário | S | ✅ | `CrediarioAvisoBackgroundService` |
 | RF24 | Contas a receber | S | ✅ | `/admin/contas-receber` |
 | RF25 | Painel financeiro e relatórios por período, forma de pagamento e subcategoria, com PDF | M | ✅ | `/admin/financeiro`, `/admin/relatorios` |
-| RF26 | Relatórios calculados no banco: estoque baixo, fechamento do dia, saldo do crediário | S | ✅ | `/api/relatorios/banco/*` |
+| RF26 | Relatórios calculados no banco: estoque baixo, fechamento do dia, saldo do crediário; conferência de integridade (v1.105.0) | S | ✅ | `/api/relatorios/banco/*` |
 | RF27 | Assistente de IA no painel para perguntas sobre o negócio | C | ✅ | `AiChatWidget` · `/api/ai/chat` |
 
 ### 5.5 Campeonatos e comunidade

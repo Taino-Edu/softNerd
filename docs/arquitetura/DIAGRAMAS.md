@@ -1,6 +1,6 @@
 # Diagramas — Santuário Nerd
 
-> Conferido contra o código do `main` em **01/12/2026** (v1.104.1). Os diagramas estão em Mermaid: o GitHub
+> Conferido contra o código do `main` em **01/12/2026** (v1.105.0). Os diagramas estão em Mermaid: o GitHub
 > e o VS Code (com a extensão de Markdown) os mostram como desenho. Para levar ao trabalho escrito,
 > abra em <https://mermaid.live> e exporte em PNG/SVG.
 
@@ -483,4 +483,6 @@ erDiagram
 
 O banco também tem **triggers** (`updated_at` automático em 12 tabelas, auditoria de estoque em
 `estoque_movimentos`), **funções** (`fn_estoque_baixo`, `fn_fechamento_comandas`, `fn_saldo_crediario`) e a
-**procedure** `pr_manutencao_banco` — todas no fim de `CardGameStore/Data/Inicializacao/postgres.sql`.
+as **procedures** `pr_manutencao_banco` e `pr_conferir_integridade`, além de 11 restrições **CHECK** (v1.105.0) — todas no
+fim de `CardGameStore/Data/Inicializacao/postgres.sql`. Modelos conceitual, lógico e físico completos, gerados do
+banco, em [../pim/banco/](../pim/banco/mer.md).
