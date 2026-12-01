@@ -227,10 +227,17 @@ Em `CardGameStore/Program.cs`, seção 6. Regras que já quebraram:
   (prod: `GOOGLE_CLIENT_ID` no `.env` da VPS). Só clientes; liga a conta pelo e-mail verificado (`users.google_sub`).
 - **QR Code da mesa** (`QuickLoginAsync`): nunca entra em conta com senha nem da equipe, exige WhatsApp (e CPF, se o
   cadastro tiver) iguais ao cadastro e não sobrescreve nada. Quem tem senha abre comanda por `POST /api/comanda/abrir-na-mesa`.
+- **Comanda pela conta** (sem QR, v1.101.0): `Services/Comandas/ComandaPelaContaService.cs`, chave `comanda-pela-conta`.
+  A trava "Só abre na loja" fica em `site_config` com `[JsonIgnore]`: o `GET /api/site-config` é público e não pode
+  mostrar a localização da loja. Quem lê e grava é `/api/site-config/trava-local`, só o dono. A posição do cliente não é gravada.
 - Teste: `python scripts/carga-liguinha.py --jogadores 32` (só localhost; cria e apaga o campeonato de teste).
 
 ### Notificações pro cliente/admin
 - Sininho: tabela `notifications` (`Models/PostgreSQL/Notification.cs`).
+- Aviso pra loja (pedido, fila, Pix do site): mande por `EquipeDaLoja.QuemRecebeAsync` + `EquipeDaLoja.Avisar`
+  (`Services/Implementations/EquipeDaLoja.cs`), nunca filtrando `Role == Admin` na mão — com a chave `avisos-pra-equipe`
+  ligada, operador com a permissão (padrão: Pré-vendas/`estoque`) recebe junto. No painel, o sininho é
+  `components/admin/AvisosDaLoja.tsx` (uma consulta só a cada 30 s, aviso de tela pro que chegou).
 - Push no celular: `IPushService`. E-mail: `IEmailService` (`EmailService.cs`).
 - WhatsApp: não há envio automático (o WhatsApp automático saiu em 26/10/2026, tag `arquivo/whatsapp-v1.72.0`); o admin manda pelo próprio celular com o texto pronto (`wa.me`).
 

@@ -10,7 +10,8 @@
 | [seguranca/ANALISE-SEGURANCA.md](seguranca/ANALISE-SEGURANCA.md) | Superfície de ataque, controles, achados com severidade, STRIDE, LGPD e plano de ação |
 | [liguinha.md](liguinha.md) | Arquitetura do torneio suíço (rodadas, partidas, tempo real) |
 | [operacao/BACKUP.md](operacao/BACKUP.md) | Backup do Postgres/Mongo pro Google Drive (rclone + cron) e restauração |
-| [planejamento/BACKLOG.md](planejamento/BACKLOG.md) | Backlog vivo: em andamento, esperando alguém, na fila, feito |
+| [planejamento/BACKLOG.md](planejamento/BACKLOG.md) | Backlog vivo: em andamento, esperando alguém, na fila e feito no mês |
+| [planejamento/HISTORICO.md](planejamento/HISTORICO.md) | O que foi feito nos meses anteriores (sai do backlog na virada do mês) |
 | [pim/ANALISE-PIM-IV.md](pim/ANALISE-PIM-IV.md) | O que o sistema já atende do manual do PIM IV e o que falta |
 
 Fora desta pasta:

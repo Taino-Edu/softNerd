@@ -136,6 +136,86 @@ public class Product
     [Column("has_variants")]
     public bool HasVariants { get; set; } = false;
 
+    // -------------------------------------------------------------------------
+    // Carta avulsa (v1.91.0, chave "cartas-como-produto"): as singles da loja são produtos — o cliente
+    // reserva pela sacola e paga no Pix como qualquer produto (pedido do Maikon, 19/11). Elas aparecem
+    // no Mercado de Cartas, não em Produtos nem na home. Uma linha por carta; cópias iguais = estoque.
+    // -------------------------------------------------------------------------
+
+    /// <summary>True = carta avulsa (single). Fica no Mercado de Cartas, fora da lista de Produtos.</summary>
+    [Column("carta_avulsa")]
+    public bool CartaAvulsa { get; set; } = false;
+
+    /// <summary>Jogo da carta: "Pokémon", "Magic", "One Piece"... (mesma lista do Mercado).</summary>
+    [Column("carta_jogo")]
+    [MaxLength(40)]
+    public string? CartaJogo { get; set; }
+
+    /// <summary>Estado: NM, LP, MP, HP ou DMG.</summary>
+    [Column("carta_condicao")]
+    [MaxLength(10)]
+    public string? CartaCondicao { get; set; }
+
+    /// <summary>Coleção ("Escarlate e Violeta 151"). O Mercado agrupa as cartas por ela.</summary>
+    [Column("carta_colecao")]
+    [MaxLength(120)]
+    public string? CartaColecao { get; set; }
+
+    /// <summary>Idioma da carta: PT, EN, JP...</summary>
+    [Column("carta_idioma")]
+    [MaxLength(10)]
+    public string? CartaIdioma { get; set; }
+
+    /// <summary>Número na coleção ("199/165"). O Mercado ordena por ele.</summary>
+    [Column("carta_numero")]
+    [MaxLength(20)]
+    public string? CartaNumero { get; set; }
+
+    /// <summary>Raridade como vem na carta ("Rara Dupla", "Promo"...). Texto livre: cada jogo tem as suas.</summary>
+    [Column("carta_raridade")]
+    [MaxLength(40)]
+    public string? CartaRaridade { get; set; }
+
+    // -------------------------------------------------------------------------
+    // Preço de referência da carta (v1.92.0, chave "preco-referencia-cartas"): a carta escolhida no catálogo
+    // (tcgcsv.com, espelho diário do TCGplayer — todos os jogos) guarda o produto do TCGplayer; o robô
+    // "Preço das cartas" lê o preço de mercado todo dia, converte pela cotação do dólar (PTAX) e guarda
+    // o histórico. Referência é dos EUA (dólar, carta em inglês) — o Brasil confere no "Ver na Liga".
+    // -------------------------------------------------------------------------
+
+    /// <summary>Produto da carta no TCGplayer (productId do tcgcsv). Null = carta cadastrada à mão.</summary>
+    [Column("carta_tcg_produto_id")]
+    public int? CartaTcgProdutoId { get; set; }
+
+    /// <summary>Categoria do TCGplayer (3 = Pokémon, 1 = Magic, 68 = One Piece...).</summary>
+    [Column("carta_tcg_categoria")]
+    public int? CartaTcgCategoria { get; set; }
+
+    /// <summary>Coleção (groupId) do TCGplayer — o robô lê os preços por coleção.</summary>
+    [Column("carta_tcg_grupo")]
+    public int? CartaTcgGrupo { get; set; }
+
+    /// <summary>Acabamento do preço ("Normal", "Holofoil", "Reverse Holofoil"...). Null = o primeiro com preço.</summary>
+    [Column("carta_tcg_variante")]
+    [MaxLength(40)]
+    public string? CartaTcgVariante { get; set; }
+
+    /// <summary>Último preço de mercado lido, em dólar. Gravado só pelo robô.</summary>
+    [Column("carta_ref_usd")]
+    public decimal? CartaRefUsd { get; set; }
+
+    /// <summary>Referência em reais (dólar × cotação), em centavos. Gravado só pelo robô.</summary>
+    [Column("carta_ref_centavos")]
+    public int? CartaRefCentavos { get; set; }
+
+    /// <summary>Quando a referência foi lida (UTC).</summary>
+    [Column("carta_ref_em")]
+    public DateTime? CartaRefEm { get; set; }
+
+    /// <summary>True = o robô troca o preço de venda pela sugestão da regra da loja todo dia. Padrão: só sugere.</summary>
+    [Column("carta_preco_automatico")]
+    public bool CartaPrecoAutomatico { get; set; } = false;
+
     [Column("created_at")]
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 

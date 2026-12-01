@@ -155,6 +155,8 @@ ALTER TABLE product_reservations ADD COLUMN IF NOT EXISTS venda_avulsa_id VARCHA
 ALTER TABLE pix_cobrancas ADD COLUMN IF NOT EXISTS reservation_item_ids TEXT NULL;
 -- QR Pix da comanda com desconto (v1.82.3): o desconto autorizado fica gravado na cobrança
 ALTER TABLE pix_cobrancas ADD COLUMN IF NOT EXISTS desconto_em_centavos INTEGER NULL;
+-- QR Pix no PDV (v1.103.0): a venda montada no caixa, registrada só quando o Pix cai
+ALTER TABLE pix_cobrancas ADD COLUMN IF NOT EXISTS venda_avulsa_pedido TEXT NULL;
 
 -- Registro de migrações únicas de dados (protege updates não-idempotentes)
 CREATE TABLE IF NOT EXISTS app_migrations (
@@ -473,11 +475,63 @@ ALTER TABLE site_config ADD COLUMN IF NOT EXISTS aviso_topo     VARCHAR(120) NOT
 ALTER TABLE site_config ADD COLUMN IF NOT EXISTS pix_discount_percent     NUMERIC(5,2) NOT NULL DEFAULT 5;
 ALTER TABLE site_config ADD COLUMN IF NOT EXISTS max_installments         INTEGER      NOT NULL DEFAULT 12;
 ALTER TABLE site_config ADD COLUMN IF NOT EXISTS min_installment_in_cents INTEGER      NOT NULL DEFAULT 500;
+-- Comanda pela conta (v1.101.0): trava "só abre na loja" — desligada até o dono marcar o lugar e o raio.
+ALTER TABLE site_config ADD COLUMN IF NOT EXISTS trava_local_ligada      BOOLEAN          NOT NULL DEFAULT FALSE;
+ALTER TABLE site_config ADD COLUMN IF NOT EXISTS loja_latitude           DOUBLE PRECISION NULL;
+ALTER TABLE site_config ADD COLUMN IF NOT EXISTS loja_longitude          DOUBLE PRECISION NULL;
+ALTER TABLE site_config ADD COLUMN IF NOT EXISTS trava_local_raio_metros INTEGER          NOT NULL DEFAULT 300;
 ALTER TABLE product_categories ADD COLUMN IF NOT EXISTS pix_discount_percent NUMERIC(5,2) NULL;
 -- Parcelamento é por item (decidido no cadastro do produto): null = não anuncia.
 ALTER TABLE products ADD COLUMN IF NOT EXISTS max_installments INTEGER NULL;
 -- Desconto do Pix do item; null = herda da categoria / do padrão da loja.
 ALTER TABLE products ADD COLUMN IF NOT EXISTS pix_discount_percent NUMERIC(5,2) NULL;
+
+-- Cartas avulsas como produto (v1.91.0, chave cartas-como-produto): a single é um produto marcado,
+-- reservada pela sacola e paga no Pix como os outros. Fica no Mercado de Cartas, fora de Produtos.
+ALTER TABLE products ADD COLUMN IF NOT EXISTS carta_avulsa   BOOLEAN      NOT NULL DEFAULT FALSE;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS carta_jogo     VARCHAR(40)  NULL;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS carta_condicao VARCHAR(10)  NULL;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS carta_colecao  VARCHAR(120) NULL;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS carta_idioma   VARCHAR(10)  NULL;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS carta_numero   VARCHAR(20)  NULL;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS carta_raridade VARCHAR(40)  NULL;
+-- Banco criado pelo EnsureCreated (CI, instalação nova) tem a coluna NOT NULL sem default; INSERT em SQL que não
+-- cita carta_avulsa (procedures, tests/sql) quebrava com null. O default vale pros dois jeitos de criar o banco.
+ALTER TABLE products ALTER COLUMN carta_avulsa SET DEFAULT FALSE;
+CREATE INDEX IF NOT EXISTS ix_products_carta_avulsa ON products (carta_avulsa) WHERE carta_avulsa;
+
+-- Preço de referência das cartas (v1.92.0, chave preco-referencia-cartas): a carta escolhida no catálogo
+-- (tcgcsv.com = TCGplayer) guarda o produto de lá; o robô "Preço das cartas" lê o mercado todo dia.
+ALTER TABLE products ADD COLUMN IF NOT EXISTS carta_tcg_produto_id   INTEGER       NULL;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS carta_tcg_categoria    INTEGER       NULL;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS carta_tcg_grupo        INTEGER       NULL;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS carta_tcg_variante     VARCHAR(40)   NULL;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS carta_ref_usd          NUMERIC(10,2) NULL;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS carta_ref_centavos     INTEGER       NULL;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS carta_ref_em           TIMESTAMPTZ   NULL;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS carta_preco_automatico BOOLEAN       NOT NULL DEFAULT FALSE;
+ALTER TABLE products ALTER COLUMN carta_preco_automatico SET DEFAULT FALSE;
+
+-- Uma linha por carta por dia (Brasília): mercado em dólar, cotação e referência em reais. Sem FK de propósito.
+CREATE TABLE IF NOT EXISTS carta_preco_historico (
+    id                  UUID          PRIMARY KEY,
+    product_id          UUID          NOT NULL,
+    dia                 TIMESTAMPTZ   NOT NULL,
+    mercado_usd         NUMERIC(10,2) NOT NULL,
+    cotacao             NUMERIC(10,4) NOT NULL,
+    referencia_centavos INTEGER       NOT NULL,
+    criado_em           TIMESTAMPTZ   NOT NULL DEFAULT NOW()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS "IX_carta_preco_historico_product_id_dia" ON carta_preco_historico (product_id, dia);
+
+-- Regra da loja pra sugerir o preço de venda a partir da referência (uma linha só, id = 1)
+CREATE TABLE IF NOT EXISTS carta_regra_preco (
+    id                  INTEGER       PRIMARY KEY,
+    fator_percent       NUMERIC(6,2)  NOT NULL DEFAULT 100,
+    arredondar_centavos INTEGER       NOT NULL DEFAULT 50,
+    minimo_centavos     INTEGER       NOT NULL DEFAULT 100,
+    atualizada_em       TIMESTAMPTZ   NOT NULL DEFAULT NOW()
+);
 
 -- Liga Mensal: lançamentos manuais (jogador + pontos digitados direto pelo admin,
 -- sem precisar cadastrar Championship — pra migrar histórico anotado à mão).

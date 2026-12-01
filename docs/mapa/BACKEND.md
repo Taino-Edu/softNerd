@@ -12,6 +12,7 @@ O banco usa `EnsureCreated` (sem migrations). Tabela/coluna nova em banco que j�
 | `announcements` | `Announcement` | `Announcements` | — | `CardGameStore/Models/PostgreSQL/Announcement.cs` |
 | `audit_logs` | `AuditLog` | `AuditLogs` | — | `CardGameStore/Models/PostgreSQL/AuditLog.cs` |
 | `card_listings` | `CardListing` | `CardListings` | criada | `CardGameStore/Models/PostgreSQL/CardListing.cs` |
+| `carta_regra_preco` | `CartaRegraPreco` | `CartaRegraPreco` | criada | `CardGameStore/Models/PostgreSQL/CartaPreco.cs` |
 | `championship_participants` | `ChampionshipParticipant` | `ChampionshipParticipants` | colunas | `CardGameStore/Models/PostgreSQL/Championship.cs` |
 | `championship_preinscricoes` | `ChampionshipPreInscricao` | `ChampionshipPreInscricoes` | colunas | `CardGameStore/Models/PostgreSQL/Championship.cs` |
 | `championships` | `Championship` | `Championships` | colunas | `CardGameStore/Models/PostgreSQL/Championship.cs` |
@@ -67,6 +68,7 @@ O banco usa `EnsureCreated` (sem migrations). Tabela/coluna nova em banco que j�
 | `CardGameStore.Services.Vigia.VigiaBackgroundService` | roda o Vigia a cada 10 minutos (chave "vigia-sistema") | `CardGameStore/Services/Vigia/VigiaBackgroundService.cs` |
 | `PixReconciliationBackgroundService` | Robô de confirmação de Pix. | `CardGameStore/Services/Implementations/PixReconciliationBackgroundService.cs` |
 | `CrediarioAvisoBackgroundService` | Roda os lembretes de vencimento do | `CardGameStore/Services/Implementations/CrediarioAvisoBackgroundService.cs` |
+| `PrecoCartasBackgroundService` | robô "Preço das cartas" (v1.92.0, chave "preco-referencia-cartas") | `CardGameStore/Services/Implementations/PrecoCartasBackgroundService.cs` |
 
 ## Serviços registrados (injeção de dependência)
 
@@ -89,15 +91,21 @@ O banco usa `EnsureCreated` (sem migrations). Tabela/coluna nova em banco que j�
 | Scoped | `IPedidoAndamentoService → PedidoAndamentoService` | `CardGameStore/Services/Pedidos/PedidoAndamentoService.cs` |
 | Scoped | `IPedidoConsultaService → PedidoConsultaService` | `CardGameStore/Services/Pedidos/PedidoConsultaService.cs` |
 | Scoped | `ICampeonatoInscricaoService → CampeonatoInscricaoService` | `CardGameStore/Services/Campeonatos/CampeonatoInscricaoService.cs` |
+| Scoped | `CardGameStore.Services.Comandas.IComandaPelaContaService → CardGameStore.Services.Comandas.ComandaPelaContaService` | `CardGameStore/Services/Comandas/ComandaPelaContaService.cs` |
 | Scoped | `ICrediarioContaService → CrediarioContaService` | `CardGameStore/Services/Crediarios/CrediarioContaService.cs` |
 | Scoped | `IAiChatService → GeminiChatService` | `CardGameStore/Services/Implementations/GeminiChatService.cs` |
 | Singleton | `ITcgApiClient → TcgApiClient` | `CardGameStore/Services/Implementations/TcgApiClient.cs` |
 | Singleton | `ITcgService → TcgService` | `CardGameStore/Services/Implementations/TcgService.cs` |
 | Singleton | `CurrencyService` | `CardGameStore/Services/Implementations/CurrencyService.cs` |
+| Scoped | `IFonteCotacao → CotacaoMercadoService` | `CardGameStore/Services/Implementations/CotacaoMercadoService.cs` |
+| Singleton | `ICatalogoCartas → CatalogoCartasService` | `CardGameStore/Services/Implementations/CatalogoCartasService.cs` |
+| Scoped | `PrecoCartasService` | `CardGameStore/Services/Implementations/PrecoCartasService.cs` |
 | Scoped | `IAuditService → AuditService` | `CardGameStore/Services/Implementations/AuditService.cs` |
 | Singleton | `EncryptionService` | `CardGameStore/Services/Implementations/EncryptionService.cs` |
 | Scoped | `InterSyncService` | `CardGameStore/Services/Implementations/InterSyncService.cs` |
 | Scoped | `PedidoVendaService` | `CardGameStore/Services/Implementations/PedidoVendaService.cs` |
+| Scoped | `PdvPixVendaService` | `CardGameStore/Services/Implementations/PdvPixService.cs` |
+| Scoped | `PdvPixService` | `CardGameStore/Services/Implementations/PdvPixService.cs` |
 | Scoped | `CardGameStore.Services.Vigia.VigiaService` | `CardGameStore/Services/Vigia/VigiaService.cs` |
 | Scoped | `CardGameStore.Services.Vigia.IVerificacaoVigia → CardGameStore.Services.Vigia.VerificacaoPixPagoPedidoCancelado` | `CardGameStore/Services/Vigia/VerificacoesPedidos.cs` |
 | Scoped | `CardGameStore.Services.Vigia.IVerificacaoVigia → CardGameStore.Services.Vigia.VerificacaoPedidoPagoSemVenda` | `CardGameStore/Services/Vigia/VerificacoesPedidos.cs` |
@@ -108,6 +116,7 @@ O banco usa `EnsureCreated` (sem migrations). Tabela/coluna nova em banco que j�
 | Scoped | `CardGameStore.Services.Vigia.IVerificacaoVigia → CardGameStore.Services.Vigia.VerificacaoPixPedidoVencido` | `CardGameStore/Services/Vigia/VerificacoesPedidos.cs` |
 | Scoped | `CardGameStore.Services.Vigia.IVerificacaoVigia → CardGameStore.Services.Vigia.VerificacaoComandaEsquecida` | `CardGameStore/Services/Vigia/VerificacoesOperacao.cs` |
 | Scoped | `CardGameStore.Services.Vigia.IVerificacaoVigia → CardGameStore.Services.Vigia.VerificacaoPixComandaSemFechar` | `CardGameStore/Services/Vigia/VerificacoesOperacao.cs` |
+| Scoped | `CardGameStore.Services.Vigia.IVerificacaoVigia → CardGameStore.Services.Vigia.VerificacaoPixPdvSemVenda` | `CardGameStore/Services/Vigia/VerificacoesOperacao.cs` |
 | Scoped | `CardGameStore.Services.Vigia.IVerificacaoVigia → CardGameStore.Services.Vigia.VerificacaoTorneioNaoEncerrado` | `CardGameStore/Services/Vigia/VerificacoesOperacao.cs` |
 | Scoped | `CardGameStore.Services.Vigia.IVerificacaoVigia → CardGameStore.Services.Vigia.VerificacaoRobosParados` | `CardGameStore/Services/Vigia/VerificacoesOperacao.cs` |
 | Scoped | `CardGameStore.Services.Vigia.IVerificacaoVigia → CardGameStore.Services.Vigia.VerificacaoCrediarioSemAviso` | `CardGameStore/Services/Vigia/VerificacoesRotina.cs` |

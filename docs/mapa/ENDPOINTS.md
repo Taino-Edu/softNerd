@@ -2,7 +2,7 @@
 
 > Gerado por `python scripts/gerar-mapa.py` — não edite à mão, rode o script de novo.
 
-257 endpoints em 36 controllers. "Quem" = política de acesso (`AdminOnly` = admin/operador, `OwnerOnly` = só o dono, `logado` = qualquer usuário logado).
+280 endpoints em 37 controllers. "Quem" = política de acesso (`AdminOnly` = admin/operador, `OwnerOnly` = só o dono, `logado` = qualquer usuário logado).
 
 "Função no front" é a chamada em `frontend/lib/api/` (um arquivo por assunto); "Telas" são os arquivos que usam essa função (ou chamam a rota direto). Endpoint sem tela = só usado por robô, webhook, integração ou ninguém.
 
@@ -12,9 +12,10 @@
 - [Announcement](#announcement) (5)
 - [Audit](#audit) (1)
 - [Auth](#auth) (15)
+- [CatalogoCartas](#catalogocartas) (11)
 - [Category](#category) (4)
 - [Championship](#championship) (22)
-- [Comanda](#comanda) (20)
+- [Comanda](#comanda) (22)
 - [ContasReceber](#contasreceber) (11)
 - [Crediarios](#crediarios) (14)
 - [Deck](#deck) (6)
@@ -28,20 +29,20 @@
 - [PagamentoCrediario](#pagamentocrediario) (3)
 - [Perfis](#perfis) (6)
 - [PokemonFavorito](#pokemonfavorito) (1)
-- [Product](#product) (10)
+- [Product](#product) (12)
 - [ProductVariant](#productvariant) (5)
 - [PublicProfile](#publicprofile) (1)
 - [Push](#push) (3)
 - [Relatorios](#relatorios) (2)
 - [RelatoriosBanco](#relatoriosbanco) (5)
-- [Reservation](#reservation) (18)
-- [SiteConfig](#siteconfig) (2)
+- [Reservation](#reservation) (19)
+- [SiteConfig](#siteconfig) (4)
 - [Tcg](#tcg) (8)
 - [Timer](#timer) (4)
-- [Torneio](#torneio) (22)
+- [Torneio](#torneio) (24)
 - [Upload](#upload) (3)
 - [User](#user) (15)
-- [VendaAvulsa](#vendaavulsa) (6)
+- [VendaAvulsa](#vendaavulsa) (9)
 - [Vigia](#vigia) (5)
 
 ## AiChat
@@ -89,21 +90,39 @@
 
 | Método | Rota | Quem | Ação (linha) | Função no front | Telas |
 |---|---|---|---|---|---|
-| POST | `/api/auth/client-login` | público | `ClientLogin` (329) | `authApi.clientLogin` | `app/entrar/page.tsx`<br>`app/primeiro-acesso/page.tsx`<br>`app/produtos/[id]/page.tsx` |
-| POST | `/api/auth/completar-cadastro` | logado | `CompletarCadastroGoogle` (410) | `authApi.completarCadastroGoogle` | `components/CompleteProfileGuard.tsx` |
-| POST | `/api/auth/complete-profile` | logado | `CompleteProfile` (430) | `authApi.completeProfile` | `components/CompleteProfileGuard.tsx` |
+| POST | `/api/auth/client-login` | público | `ClientLogin` (331) | `authApi.clientLogin` | `app/entrar/page.tsx`<br>`app/primeiro-acesso/page.tsx`<br>`app/produtos/[id]/page.tsx` |
+| POST | `/api/auth/completar-cadastro` | logado | `CompletarCadastroGoogle` (412) | `authApi.completarCadastroGoogle` | `components/CompleteProfileGuard.tsx` |
+| POST | `/api/auth/complete-profile` | logado | `CompleteProfile` (432) | `authApi.completeProfile` | `components/CompleteProfileGuard.tsx` |
 | POST | `/api/auth/cpf-lookup` | público | `CpfLookup` (299) | `authApi.cpfLookup` | `app/primeiro-acesso/page.tsx` |
-| POST | `/api/auth/forgot-password` | público | `ForgotPassword` (461) | `authApi.forgotPassword` | `app/reset-password/page.tsx` |
-| POST | `/api/auth/google` | público | `LoginGoogle` (390) | `authApi.google` | `components/GoogleLoginButton.tsx` |
-| GET | `/api/auth/google/config` | público | `GoogleConfig` (385) | `authApi.googleConfig` | `components/GoogleLoginButton.tsx` |
+| POST | `/api/auth/forgot-password` | público | `ForgotPassword` (463) | `authApi.forgotPassword` | `app/reset-password/page.tsx` |
+| POST | `/api/auth/google` | público | `LoginGoogle` (392) | `authApi.google` | `components/GoogleLoginButton.tsx` |
+| GET | `/api/auth/google/config` | público | `GoogleConfig` (387) | `authApi.googleConfig` | `components/GoogleLoginButton.tsx` |
 | POST | `/api/auth/login` | público | `Login` (145) | `authApi.login` | `app/login/page.tsx` |
-| POST | `/api/auth/logout` | logado | `Logout` (507) | `authApi.logout` | `app/cliente/perfil/page.tsx`<br>`app/mesa/[mesa]/page.tsx`<br>`components/admin/Sidebar.tsx` |
+| POST | `/api/auth/logout` | logado | `Logout` (509) | `authApi.logout` | `app/cliente/perfil/page.tsx`<br>`app/mesa/[mesa]/page.tsx`<br>`components/admin/Sidebar.tsx` |
 | POST | `/api/auth/quick-login` | público | `QuickLogin` (202) | `authApi.quickLogin` | `app/mesa/[mesa]/page.tsx` |
 | POST | `/api/auth/refresh` | público | `Refresh` (262) | — | `lib/sessionKeepAlive.ts` |
-| POST | `/api/auth/register` | público | `Register` (352) | `authApi.register` | `app/cadastro/page.tsx` |
-| POST | `/api/auth/reset-password` | público | `ResetPassword` (481) | `authApi.resetPassword` | `app/reset-password/page.tsx` |
-| POST | `/api/auth/setup-account` | público | `SetupAccount` (313) | `authApi.setupAccount` | `app/primeiro-acesso/page.tsx` |
-| POST | `/api/auth/test-email` | AdminOnly | `TestEmail` (529) | — | — |
+| POST | `/api/auth/register` | público | `Register` (354) | `authApi.register` | `app/cadastro/page.tsx` |
+| POST | `/api/auth/reset-password` | público | `ResetPassword` (483) | `authApi.resetPassword` | `app/reset-password/page.tsx` |
+| POST | `/api/auth/setup-account` | público | `SetupAccount` (314) | `authApi.setupAccount` | `app/primeiro-acesso/page.tsx` |
+| POST | `/api/auth/test-email` | AdminOnly | `TestEmail` (531) | — | — |
+
+## CatalogoCartas
+
+`CardGameStore/Controllers/CatalogoCartasController.cs`
+
+| Método | Rota | Quem | Ação (linha) | Função no front | Telas |
+|---|---|---|---|---|---|
+| POST | `/api/product/catalogo-cartas/atualizar` | papéis Admin,Operator | `Atualizar` (122) | `catalogoCartasApi.atualizar` | `components/admin/CadastroCarta.tsx`<br>`components/admin/CartasDaLoja.tsx` |
+| GET | `/api/product/catalogo-cartas/cartas` | papéis Admin,Operator | `Cartas` (51) | `catalogoCartasApi.cartas` | `components/admin/CatalogoCartaPicker.tsx` |
+| GET | `/api/product/catalogo-cartas/colecoes` | papéis Admin,Operator | `Colecoes` (44) | `catalogoCartasApi.colecoes` | `components/admin/CatalogoCartaPicker.tsx` |
+| GET | `/api/product/catalogo-cartas/cotacao` | papéis Admin,Operator | `Cotacao` (101) | `catalogoCartasApi.cotacao` | `lib/cotacaoCartas.ts` |
+| PUT | `/api/product/catalogo-cartas/ligacao/{id:guid}` | papéis Admin,Operator | `Ligar` (68) | `catalogoCartasApi.ligar` | `components/admin/ReferenciaEstoque.tsx` |
+| PUT | `/api/product/catalogo-cartas/preco/{id:guid}` | papéis Admin,Operator | `TrocarPreco` (80) | `catalogoCartasApi.trocarPreco` | `components/admin/ReferenciaEstoque.tsx` |
+| GET | `/api/product/catalogo-cartas/referencia` | papéis Admin,Operator | `Referencia` (91) | `catalogoCartasApi.referencia` | `components/admin/CadastroCarta.tsx`<br>`components/admin/CartasDaLoja.tsx`<br>`components/admin/ReferenciaEstoque.tsx` |
+| GET | `/api/product/catalogo-cartas/regra` | papéis Admin,Operator | `Regra` (111) | `catalogoCartasApi.regra` | `components/admin/CartasDaLoja.tsx` |
+| PUT | `/api/product/catalogo-cartas/regra` | AdminOnly | `SalvarRegra` (115) | `catalogoCartasApi.salvarRegra` | `components/admin/CartasDaLoja.tsx` |
+| GET | `/api/product/catalogo-cartas/selados` | papéis Admin,Operator | `Selados` (59) | `catalogoCartasApi.selados` | `components/admin/CatalogoCartaPicker.tsx` |
+| GET | `/api/product/catalogo-cartas/variacoes` | papéis Admin,Operator | `Variacoes` (108) | `catalogoCartasApi.variacoes` | `components/admin/CartasDaLoja.tsx`<br>`components/admin/ReferenciaEstoque.tsx` |
 
 ## Category
 
@@ -111,7 +130,7 @@
 
 | Método | Rota | Quem | Ação (linha) | Função no front | Telas |
 |---|---|---|---|---|---|
-| GET | `/api/category` | público | `GetAll` (34) | `categoryApi.list` | `app/admin/categorias/page.tsx`<br>`app/admin/estoque/page.tsx`<br>`app/admin/relatorios/page.tsx`<br>`app/admin/venda-avulsa/page.tsx`<br>`app/cliente/page.tsx`<br>`app/cliente/reserva/carrinho/page.tsx`<br>`app/page.tsx`<br>`app/produtos/[id]/page.tsx`<br>`app/produtos/page.tsx` |
+| GET | `/api/category` | público | `GetAll` (34) | `categoryApi.list` | `app/admin/categorias/page.tsx`<br>`app/admin/estoque/page.tsx`<br>`app/admin/relatorios/page.tsx`<br>`app/cliente/page.tsx`<br>`app/cliente/reserva/carrinho/page.tsx`<br>`app/page.tsx`<br>`app/produtos/[id]/page.tsx`<br>`app/produtos/page.tsx`<br>`components/admin/ComandaLancamento.tsx`<br>`components/admin/PdvVenda.tsx`<br>`components/loja/MercadoCartasLoja.tsx` |
 | POST | `/api/category` | AdminOnly | `Create` (39) | `categoryApi.create` | `app/admin/categorias/page.tsx` |
 | DELETE | `/api/category/{id:guid}` | AdminOnly | `Delete` (78) | `categoryApi.delete` | `app/admin/categorias/page.tsx` |
 | PUT | `/api/category/{id:guid}` | AdminOnly | `Update` (59) | `categoryApi.update` | `app/admin/categorias/page.tsx` |
@@ -151,26 +170,28 @@
 
 | Método | Rota | Quem | Ação (linha) | Função no front | Telas |
 |---|---|---|---|---|---|
-| POST | `/api/comanda/abrir-na-mesa` | papéis Customer | `AbrirNaMesa` (85) | `comandaApi.abrirNaMesa` | `app/mesa/[mesa]/page.tsx` |
-| POST | `/api/comanda/admin-open` | AdminOnly | `AdminOpenComanda` (64) | `comandaApi.adminOpen` | `app/admin/dashboard/page.tsx` |
-| GET | `/api/comanda/dashboard` | AdminOnly | `GetDashboard` (101) | `comandaApi.dashboard` | `app/admin/dashboard/page.tsx`<br>`app/admin/relatorios/page.tsx` |
-| GET | `/api/comanda/history` | AdminOnly | `GetHistory` (111) | `comandaApi.history` | `app/admin/dashboard/page.tsx` |
-| GET | `/api/comanda/my` | logado | `GetMyComanda` (142) | `comandaApi.myComanda` | `app/cliente/page.tsx`<br>`app/cliente/perfil/page.tsx`<br>`app/entrar/page.tsx`<br>`app/mesa/[mesa]/page.tsx` |
-| GET | `/api/comanda/my-history` | logado | `GetMyHistory` (131) | `comandaApi.myHistory` | `app/cliente/perfil/page.tsx` |
-| GET | `/api/comanda/my/pix` | logado | `GetMinhaCobrancaPix` (422) | `comandaApi.meuPix` | `app/cliente/page.tsx` |
-| POST | `/api/comanda/my/pix/verificar` | logado | `VerificarMinhaCobrancaPix` (435) | `comandaApi.verificarMeuPix` | `app/cliente/page.tsx` |
-| GET | `/api/comanda/{id:guid}` | AdminOnly | `GetById` (122) | — | — |
-| DELETE | `/api/comanda/{id:guid}/apply-points` | logado | `RemovePoints` (307) | `comandaApi.removePoints` | `app/admin/dashboard/page.tsx`<br>`app/cliente/page.tsx` |
-| POST | `/api/comanda/{id:guid}/apply-points` | logado | `ApplyPoints` (285) | `comandaApi.applyPoints` | `app/cliente/page.tsx` |
-| PUT | `/api/comanda/{id:guid}/cancel` | AdminOnly | `Cancel` (227) | `comandaApi.cancel` | `app/admin/dashboard/page.tsx` |
-| PUT | `/api/comanda/{id:guid}/close` | AdminOnly | `Close` (202) | `comandaApi.close` | `app/admin/dashboard/page.tsx` |
-| PUT | `/api/comanda/{id:guid}/editar` | AdminOnly | `EditarComanda` (269) | `comandaApi.editar` | `app/admin/dashboard/page.tsx` |
-| POST | `/api/comanda/{id:guid}/estornar` | AdminOnly | `Estornar` (242) | `comandaApi.estornar` | `app/admin/dashboard/page.tsx` |
-| POST | `/api/comanda/{id:guid}/items` | logado | `AddItem` (153) | `comandaApi.addItem` | `app/admin/dashboard/page.tsx`<br>`app/cliente/page.tsx` |
-| DELETE | `/api/comanda/{id:guid}/items/{itemId:guid}` | AdminOnly | `RemoveItem` (172) | `comandaApi.removeItem` | `app/admin/dashboard/page.tsx` |
-| PATCH | `/api/comanda/{id:guid}/items/{itemId:guid}` | AdminOnly | `UpdateItem` (184) | `comandaApi.updateItem` | `app/admin/dashboard/page.tsx` |
-| POST | `/api/comanda/{id:guid}/pix` | AdminOnly | `GerarCobrancaPix` (328) | `comandaApi.gerarPix` | `app/admin/dashboard/page.tsx` |
-| GET | `/api/comanda/{id:guid}/pix/{txid}/status` | AdminOnly | `ConsultarCobrancaPix` (411) | `comandaApi.statusPix` | `app/admin/dashboard/page.tsx` |
+| POST | `/api/comanda/abrir-na-mesa` | papéis Customer | `AbrirNaMesa` (88) | `comandaApi.abrirNaMesa` | `app/mesa/[mesa]/page.tsx` |
+| POST | `/api/comanda/abrir-pela-conta` | papéis Customer | `AbrirPelaConta` (117) | `comandaApi.abrirPelaConta` | `components/cliente/AbrirComandaPelaConta.tsx` |
+| POST | `/api/comanda/admin-open` | AdminOnly | `AdminOpenComanda` (67) | `comandaApi.adminOpen` | `app/admin/dashboard/page.tsx` |
+| GET | `/api/comanda/dashboard` | AdminOnly | `GetDashboard` (128) | `comandaApi.dashboard` | `app/admin/dashboard/page.tsx`<br>`app/admin/relatorios/page.tsx` |
+| GET | `/api/comanda/history` | AdminOnly | `GetHistory` (138) | `comandaApi.history` | `app/admin/dashboard/page.tsx` |
+| GET | `/api/comanda/my` | logado | `GetMyComanda` (169) | `comandaApi.myComanda` | `app/cliente/page.tsx`<br>`app/cliente/perfil/page.tsx`<br>`app/liga/jogar/page.tsx`<br>`app/mesa/[mesa]/page.tsx` |
+| GET | `/api/comanda/my-history` | logado | `GetMyHistory` (158) | `comandaApi.myHistory` | `app/cliente/perfil/page.tsx` |
+| GET | `/api/comanda/my/pix` | logado | `GetMinhaCobrancaPix` (449) | `comandaApi.meuPix` | `app/cliente/page.tsx` |
+| POST | `/api/comanda/my/pix/verificar` | logado | `VerificarMinhaCobrancaPix` (462) | `comandaApi.verificarMeuPix` | `app/cliente/page.tsx` |
+| GET | `/api/comanda/pela-conta` | papéis Customer | `PelaContaStatus` (107) | `comandaApi.pelaConta` | `components/cliente/AbrirComandaPelaConta.tsx` |
+| GET | `/api/comanda/{id:guid}` | AdminOnly | `GetById` (149) | — | — |
+| DELETE | `/api/comanda/{id:guid}/apply-points` | logado | `RemovePoints` (334) | `comandaApi.removePoints` | `app/admin/dashboard/page.tsx`<br>`app/cliente/page.tsx` |
+| POST | `/api/comanda/{id:guid}/apply-points` | logado | `ApplyPoints` (312) | `comandaApi.applyPoints` | `app/cliente/page.tsx` |
+| PUT | `/api/comanda/{id:guid}/cancel` | AdminOnly | `Cancel` (254) | `comandaApi.cancel` | `app/admin/dashboard/page.tsx` |
+| PUT | `/api/comanda/{id:guid}/close` | AdminOnly | `Close` (229) | `comandaApi.close` | `app/admin/dashboard/page.tsx` |
+| PUT | `/api/comanda/{id:guid}/editar` | AdminOnly | `EditarComanda` (296) | `comandaApi.editar` | `app/admin/dashboard/page.tsx` |
+| POST | `/api/comanda/{id:guid}/estornar` | AdminOnly | `Estornar` (269) | `comandaApi.estornar` | `app/admin/dashboard/page.tsx` |
+| POST | `/api/comanda/{id:guid}/items` | logado | `AddItem` (180) | `comandaApi.addItem` | `app/cliente/page.tsx`<br>`components/admin/ComandaLancamento.tsx` |
+| DELETE | `/api/comanda/{id:guid}/items/{itemId:guid}` | AdminOnly | `RemoveItem` (199) | `comandaApi.removeItem` | `app/admin/dashboard/page.tsx` |
+| PATCH | `/api/comanda/{id:guid}/items/{itemId:guid}` | AdminOnly | `UpdateItem` (211) | `comandaApi.updateItem` | `app/admin/dashboard/page.tsx` |
+| POST | `/api/comanda/{id:guid}/pix` | AdminOnly | `GerarCobrancaPix` (355) | `comandaApi.gerarPix` | `app/admin/dashboard/page.tsx` |
+| GET | `/api/comanda/{id:guid}/pix/{txid}/status` | AdminOnly | `ConsultarCobrancaPix` (438) | `comandaApi.statusPix` | `app/admin/dashboard/page.tsx` |
 
 ## ContasReceber
 
@@ -202,7 +223,7 @@
 | PUT | `/api/crediarios/avisos/config` | AdminOnly | `SalvarAvisoConfig` (122) | `crediarioApi.salvarAvisoConfig` | `components/admin/CrediarioAvisos.tsx` |
 | GET | `/api/crediarios/historico` | logado | `GetMeuHistorico` (58) | `crediarioApi.meuHistorico` | `app/cliente/perfil/page.tsx` |
 | GET | `/api/crediarios/por-cliente` | AdminOnly | `GetPorCliente` (45) | `crediarioApi.porCliente` | `app/admin/crediario/page.tsx` |
-| GET | `/api/crediarios/usuario/{userId:guid}` | AdminOnly | `GetByUser` (54) | `crediarioApi.byUser` | `app/admin/dashboard/page.tsx`<br>`app/admin/venda-avulsa/page.tsx` |
+| GET | `/api/crediarios/usuario/{userId:guid}` | AdminOnly | `GetByUser` (54) | `crediarioApi.byUser` | `app/admin/dashboard/page.tsx`<br>`components/admin/PdvVenda.tsx` |
 | DELETE | `/api/crediarios/{id:guid}` | AdminOnly | `Deletar` (81) | `crediarioApi.deletar` | `app/admin/crediario/page.tsx` |
 | PATCH | `/api/crediarios/{id:guid}` | AdminOnly | `Editar` (66) | `crediarioApi.editar` | `app/admin/crediario/page.tsx` |
 | POST | `/api/crediarios/{id:guid}/aviso` | AdminOnly | `AvisarAgora` (144) | `crediarioApi.avisarAgora` | `components/admin/CrediarioAvisos.tsx` |
@@ -302,11 +323,11 @@
 
 | Método | Rota | Quem | Ação (linha) | Função no front | Telas |
 |---|---|---|---|---|---|
-| GET | `/api/notifications` | logado | `List` (36) | `notificationsApi.list` | `components/cliente/NotificationBell.tsx` |
-| PATCH | `/api/notifications/read-all` | logado | `MarkAllRead` (82) | `notificationsApi.markAllRead` | `components/cliente/NotificationBell.tsx` |
-| GET | `/api/notifications/unread-count` | logado | `UnreadCount` (56) | `notificationsApi.unreadCount` | `app/admin/dashboard/page.tsx`<br>`components/admin/Sidebar.tsx`<br>`components/cliente/NotificationBell.tsx` |
-| DELETE | `/api/notifications/{id:guid}` | logado | `Delete` (95) | `notificationsApi.remove` | `components/cliente/NotificationBell.tsx` |
-| PATCH | `/api/notifications/{id:guid}/read` | logado | `MarkRead` (68) | `notificationsApi.markRead` | `components/cliente/NotificationBell.tsx` |
+| GET | `/api/notifications` | logado | `List` (36) | `notificationsApi.list` | `components/admin/AvisosDaLoja.tsx`<br>`components/cliente/NotificationBell.tsx` |
+| PATCH | `/api/notifications/read-all` | logado | `MarkAllRead` (82) | `notificationsApi.markAllRead` | `components/admin/AvisosDaLoja.tsx`<br>`components/cliente/NotificationBell.tsx` |
+| GET | `/api/notifications/unread-count` | logado | `UnreadCount` (56) | `notificationsApi.unreadCount` | `app/admin/dashboard/page.tsx`<br>`components/admin/AvisosDaLoja.tsx`<br>`components/admin/Sidebar.tsx`<br>`components/cliente/NotificationBell.tsx` |
+| DELETE | `/api/notifications/{id:guid}` | logado | `Delete` (95) | `notificationsApi.remove` | `components/admin/AvisosDaLoja.tsx`<br>`components/cliente/NotificationBell.tsx` |
+| PATCH | `/api/notifications/{id:guid}/read` | logado | `MarkRead` (68) | `notificationsApi.markRead` | `components/admin/AvisosDaLoja.tsx`<br>`components/cliente/NotificationBell.tsx` |
 
 ## PagamentoCrediario
 
@@ -345,16 +366,18 @@
 
 | Método | Rota | Quem | Ação (linha) | Função no front | Telas |
 |---|---|---|---|---|---|
-| GET | `/api/product` | público | `GetAll` (42) | `productApi.list` | `app/cliente/reserva/carrinho/page.tsx`<br>`app/page.tsx`<br>`app/produtos/[id]/page.tsx`<br>`app/produtos/page.tsx`<br>`app/sitemap.ts` |
-| POST | `/api/product` | AdminOnly | `Create` (105) | `productApi.create` | `app/admin/cartas/page.tsx`<br>`app/admin/estoque/page.tsx`<br>`app/sitemap.ts` |
-| GET | `/api/product/admin` | papéis Admin,Operator | `GetAllAdmin` (64) | `productApi.listAdmin` | `app/admin/dashboard/page.tsx`<br>`app/admin/estoque/page.tsx`<br>`app/admin/relatorios/page.tsx`<br>`app/admin/reservas/page.tsx`<br>`app/admin/venda-avulsa/page.tsx` |
-| GET | `/api/product/barcode/{code}` | logado | `GetByBarcode` (86) | `productApi.getByBarcode` | `app/admin/dashboard/page.tsx`<br>`app/admin/estoque/page.tsx` |
-| GET | `/api/product/low-stock` | AdminOnly | `GetLowStock` (95) | — | — |
-| GET | `/api/product/store` | logado | `GetAllStore` (54) | `productApi.listStore` | `app/cliente/page.tsx` |
-| DELETE | `/api/product/{id:guid}` | AdminOnly | `Deactivate` (133) | `productApi.deactivate` | `app/admin/estoque/page.tsx`<br>`app/produtos/[id]/layout.tsx` |
-| GET | `/api/product/{id:guid}` | público | `GetById` (75) | `productApi.get` | `app/admin/venda-avulsa/page.tsx`<br>`app/produtos/[id]/layout.tsx`<br>`app/produtos/[id]/page.tsx` |
-| PUT | `/api/product/{id:guid}` | AdminOnly | `Update` (122) | `productApi.update` | `app/admin/estoque/page.tsx`<br>`app/produtos/[id]/layout.tsx` |
-| PATCH | `/api/product/{id:guid}/stock` | AdminOnly | `AdjustStock` (145) | `productApi.adjustStock` | `app/admin/estoque/page.tsx` |
+| GET | `/api/product` | público | `GetAll` (47) | `productApi.list` | `app/cliente/reserva/carrinho/page.tsx`<br>`app/page.tsx`<br>`app/produtos/[id]/page.tsx`<br>`app/produtos/page.tsx`<br>`app/sitemap.ts` |
+| POST | `/api/product` | AdminOnly | `Create` (143) | `productApi.create` | `app/admin/cartas/page.tsx`<br>`app/admin/estoque/page.tsx`<br>`app/sitemap.ts`<br>`components/admin/CadastroCarta.tsx`<br>`components/admin/CartasDaLoja.tsx` |
+| GET | `/api/product/admin` | papéis Admin,Operator | `GetAllAdmin` (69) | `productApi.listAdmin` | `app/admin/dashboard/page.tsx`<br>`app/admin/estoque/page.tsx`<br>`app/admin/relatorios/page.tsx`<br>`app/admin/reservas/page.tsx`<br>`app/admin/venda-avulsa/page.tsx`<br>`components/admin/CadastroCarta.tsx`<br>`components/admin/CartasDaLoja.tsx`<br>`components/admin/ComandaLancamento.tsx` |
+| GET | `/api/product/barcode/{code}` | logado | `GetByBarcode` (124) | `productApi.getByBarcode` | `app/admin/estoque/page.tsx`<br>`components/admin/ComandaLancamento.tsx` |
+| GET | `/api/product/cartas` | público | `CartasAvulsas` (102) | `productApi.cartas` | `app/produtos/[id]/page.tsx`<br>`components/loja/MercadoCartasLoja.tsx` |
+| GET | `/api/product/low-stock` | AdminOnly | `GetLowStock` (133) | — | — |
+| GET | `/api/product/mais-vendidos` | público | `MaisVendidosDaLoja` (82) | `productApi.maisVendidos` | `app/page.tsx` |
+| GET | `/api/product/store` | logado | `GetAllStore` (59) | `productApi.listStore` | `app/cliente/page.tsx` |
+| DELETE | `/api/product/{id:guid}` | AdminOnly | `Deactivate` (171) | `productApi.deactivate` | `app/admin/estoque/page.tsx`<br>`app/produtos/[id]/layout.tsx`<br>`components/admin/CartasDaLoja.tsx` |
+| GET | `/api/product/{id:guid}` | público | `GetById` (113) | `productApi.get` | `app/cliente/reserva/carrinho/page.tsx`<br>`app/produtos/[id]/layout.tsx`<br>`app/produtos/[id]/page.tsx`<br>`components/admin/PdvVenda.tsx` |
+| PUT | `/api/product/{id:guid}` | AdminOnly | `Update` (160) | `productApi.update` | `app/admin/estoque/page.tsx`<br>`app/produtos/[id]/layout.tsx`<br>`components/admin/CadastroCarta.tsx`<br>`components/admin/CartasDaLoja.tsx` |
+| PATCH | `/api/product/{id:guid}/stock` | AdminOnly | `AdjustStock` (183) | `productApi.adjustStock` | `app/admin/estoque/page.tsx` |
 
 ## ProductVariant
 
@@ -414,23 +437,24 @@
 | Método | Rota | Quem | Ação (linha) | Função no front | Telas |
 |---|---|---|---|---|---|
 | GET | `/api/products/waitlist/pre-venda/pendentes` | AdminOnly | `CountPreVendaPendentes` (31) | `reservationApi.filaPendentesCount` | `app/admin/dashboard/page.tsx` |
-| GET | `/api/reservations` | AdminOnly | `GetAll` (71) | `reservationApi.list` | `app/admin/estoque/page.tsx`<br>`app/admin/reservas/page.tsx` |
-| POST | `/api/reservations` | logado | `Create` (42) | `reservationApi.create` | `app/cliente/page.tsx` |
-| POST | `/api/reservations/admin-create` | AdminOnly | `AdminCreate` (60) | `reservationApi.adminCreate` | `app/admin/reservas/page.tsx` |
-| POST | `/api/reservations/cart` | logado | `CreateCart` (48) | `reservationApi.createCart` | `app/cliente/reserva/carrinho/page.tsx` |
-| POST | `/api/reservations/group/{groupId:guid}/homologar` | AdminOnly | `HomologarGrupo` (101) | `reservationApi.homologarGrupo` | `app/admin/reservas/page.tsx` |
-| POST | `/api/reservations/group/{groupId:guid}/juntar` | AdminOnly | `JuntarPedidos` (113) | `reservationApi.juntar` | `app/admin/reservas/page.tsx` |
-| POST | `/api/reservations/group/{groupId:guid}/pagamento` | AdminOnly | `RegistrarPagamentoGrupo` (107) | `reservationApi.registrarPagamento` | `app/admin/reservas/page.tsx` |
-| DELETE | `/api/reservations/group/{groupId:guid}/pix` | AdminOnly | `CancelarPixReserva` (129) | `reservationApi.cancelarPix`<br>`reservationApi.gerarPix` | `app/admin/reservas/page.tsx`<br>`app/cliente/reserva/carrinho/page.tsx`<br>`components/PixReservaModal.tsx` |
-| GET | `/api/reservations/group/{groupId:guid}/pix` | logado | `GetPixReserva` (138) | `reservationApi.gerarPix`<br>`reservationApi.getPix` | `app/admin/reservas/page.tsx`<br>`app/cliente/reserva/carrinho/page.tsx`<br>`components/PixReservaModal.tsx` |
-| POST | `/api/reservations/group/{groupId:guid}/pix` | logado | `GerarPixReserva` (119) | `reservationApi.gerarPix` | `app/cliente/reserva/carrinho/page.tsx`<br>`components/PixReservaModal.tsx` |
-| POST | `/api/reservations/group/{groupId:guid}/pix/verificar` | logado | `VerificarPixReserva` (124) | `reservationApi.verificarPix` | `app/cliente/reserva/carrinho/page.tsx`<br>`components/PixReservaModal.tsx` |
-| GET | `/api/reservations/mine` | logado | `GetMine` (37) | `reservationApi.mine` | `app/cliente/page.tsx`<br>`app/cliente/perfil/page.tsx` |
-| POST | `/api/reservations/mine/juntar` | logado | `JuntarMeus` (54) | `reservationApi.juntarMeus` | `app/cliente/perfil/page.tsx` |
-| DELETE | `/api/reservations/{id:guid}` | logado | `Cancel` (66) | `reservationApi.cancel` | `app/admin/reservas/page.tsx`<br>`app/cliente/page.tsx`<br>`app/cliente/perfil/page.tsx` |
-| POST | `/api/reservations/{id:guid}/homologar` | AdminOnly | `Homologar` (95) | — | — |
-| PUT | `/api/reservations/{id:guid}/quantity` | AdminOnly | `UpdateQuantity` (89) | `reservationApi.updateQuantity` | `app/admin/reservas/page.tsx` |
-| PUT | `/api/reservations/{id:guid}/status` | AdminOnly | `UpdateStatus` (83) | `reservationApi.updateStatus` | `app/admin/estoque/page.tsx`<br>`app/admin/reservas/page.tsx` |
+| GET | `/api/reservations` | AdminOnly | `GetAll` (77) | `reservationApi.list` | `app/admin/estoque/page.tsx`<br>`app/admin/reservas/page.tsx` |
+| POST | `/api/reservations` | logado | `Create` (48) | `reservationApi.create` | `app/cliente/page.tsx` |
+| GET | `/api/reservations/abertos/contagem` | AdminOnly | `ContarAbertos` (37) | `reservationApi.abertosCount` | `components/admin/Sidebar.tsx` |
+| POST | `/api/reservations/admin-create` | AdminOnly | `AdminCreate` (66) | `reservationApi.adminCreate` | `app/admin/reservas/page.tsx` |
+| POST | `/api/reservations/cart` | logado | `CreateCart` (54) | `reservationApi.createCart` | `app/cliente/reserva/carrinho/page.tsx` |
+| POST | `/api/reservations/group/{groupId:guid}/homologar` | AdminOnly | `HomologarGrupo` (107) | `reservationApi.homologarGrupo` | `app/admin/reservas/page.tsx` |
+| POST | `/api/reservations/group/{groupId:guid}/juntar` | AdminOnly | `JuntarPedidos` (119) | `reservationApi.juntar` | `app/admin/reservas/page.tsx` |
+| POST | `/api/reservations/group/{groupId:guid}/pagamento` | AdminOnly | `RegistrarPagamentoGrupo` (113) | `reservationApi.registrarPagamento` | `app/admin/reservas/page.tsx` |
+| DELETE | `/api/reservations/group/{groupId:guid}/pix` | AdminOnly | `CancelarPixReserva` (135) | `reservationApi.cancelarPix`<br>`reservationApi.gerarPix` | `app/admin/reservas/page.tsx`<br>`app/cliente/reserva/carrinho/page.tsx`<br>`components/PixReservaModal.tsx` |
+| GET | `/api/reservations/group/{groupId:guid}/pix` | logado | `GetPixReserva` (144) | `reservationApi.gerarPix`<br>`reservationApi.getPix` | `app/admin/reservas/page.tsx`<br>`app/cliente/reserva/carrinho/page.tsx`<br>`components/PixReservaModal.tsx` |
+| POST | `/api/reservations/group/{groupId:guid}/pix` | logado | `GerarPixReserva` (125) | `reservationApi.gerarPix` | `app/cliente/reserva/carrinho/page.tsx`<br>`components/PixReservaModal.tsx` |
+| POST | `/api/reservations/group/{groupId:guid}/pix/verificar` | logado | `VerificarPixReserva` (130) | `reservationApi.verificarPix` | `app/cliente/reserva/carrinho/page.tsx`<br>`components/PixReservaModal.tsx` |
+| GET | `/api/reservations/mine` | logado | `GetMine` (43) | `reservationApi.mine` | `app/cliente/page.tsx`<br>`app/cliente/perfil/page.tsx` |
+| POST | `/api/reservations/mine/juntar` | logado | `JuntarMeus` (60) | `reservationApi.juntarMeus` | `app/cliente/perfil/page.tsx` |
+| DELETE | `/api/reservations/{id:guid}` | logado | `Cancel` (72) | `reservationApi.cancel` | `app/admin/reservas/page.tsx`<br>`app/cliente/page.tsx`<br>`app/cliente/perfil/page.tsx` |
+| POST | `/api/reservations/{id:guid}/homologar` | AdminOnly | `Homologar` (101) | — | — |
+| PUT | `/api/reservations/{id:guid}/quantity` | AdminOnly | `UpdateQuantity` (95) | `reservationApi.updateQuantity` | `app/admin/reservas/page.tsx` |
+| PUT | `/api/reservations/{id:guid}/status` | AdminOnly | `UpdateStatus` (89) | `reservationApi.updateStatus` | `app/admin/estoque/page.tsx`<br>`app/admin/reservas/page.tsx` |
 
 ## SiteConfig
 
@@ -438,8 +462,10 @@
 
 | Método | Rota | Quem | Ação (linha) | Função no front | Telas |
 |---|---|---|---|---|---|
-| GET | `/api/site-config` | público | `Get` (27) | `siteConfigApi.get` | `app/admin/estoque/page.tsx`<br>`app/admin/site/page.tsx`<br>`app/cliente/reserva/carrinho/page.tsx`<br>`app/layout.tsx`<br>`app/liga/page.tsx`<br>`app/page.tsx`<br>`app/produtos/[id]/page.tsx`<br>`app/produtos/page.tsx`<br>`lib/useSiteConfig.ts` |
-| PUT | `/api/site-config` | AdminOnly | `Save` (35) | `siteConfigApi.save` | `app/admin/site/page.tsx`<br>`app/layout.tsx` |
+| GET | `/api/site-config` | público | `Get` (28) | `siteConfigApi.get` | `app/admin/estoque/page.tsx`<br>`app/admin/site/page.tsx`<br>`app/cliente/reserva/carrinho/page.tsx`<br>`app/layout.tsx`<br>`app/liga/page.tsx`<br>`app/page.tsx`<br>`app/produtos/[id]/page.tsx`<br>`app/produtos/page.tsx`<br>`lib/useSiteConfig.ts` |
+| PUT | `/api/site-config` | AdminOnly | `Save` (36) | `siteConfigApi.save` | `app/admin/site/page.tsx`<br>`app/layout.tsx` |
+| GET | `/api/site-config/trava-local` | AdminOnly | `LerTravaLocal` (118) | `siteConfigApi.travaLocal` | `components/admin/TravaLocalComanda.tsx` |
+| PUT | `/api/site-config/trava-local` | AdminOnly | `SalvarTravaLocal` (123) | `siteConfigApi.salvarTravaLocal` | `components/admin/TravaLocalComanda.tsx` |
 
 ## Tcg
 
@@ -473,28 +499,30 @@
 
 | Método | Rota | Quem | Ação (linha) | Função no front | Telas |
 |---|---|---|---|---|---|
-| GET | `/api/torneios/ativos` | logado | `Ativos` (145) | `torneioApi.ativos` | `app/liga/jogar/page.tsx` |
-| POST | `/api/torneios/entrar` | logado | `Entrar` (128) | `torneioApi.entrar` | `app/liga/jogar/page.tsx` |
-| POST | `/api/torneios/etapa-externa` | AdminOnly | `LancarEtapaExterna` (119) | `torneioApi.lancarEtapaExterna` | `components/liga/admin/LancarEtapa.tsx` |
-| POST | `/api/torneios/etapa-externa/simular` | AdminOnly | `SimularEtapaExterna` (113) | `torneioApi.simularEtapaExterna` | `components/liga/admin/LancarEtapa.tsx` |
-| GET | `/api/torneios/{id:guid}` | público | `Publico` (189) | `torneioApi.publico` | `app/liga/torneio/[id]/page.tsx` |
-| POST | `/api/torneios/{id:guid}/check-in` | logado | `CheckInProprio` (137) | `torneioApi.checkInProprio` | `app/liga/jogar/page.tsx` |
+| GET | `/api/torneios/ativos` | logado | `Ativos` (154) | `torneioApi.ativos` | `app/liga/jogar/page.tsx` |
+| POST | `/api/torneios/entrar` | logado | `Entrar` (137) | `torneioApi.entrar` | `app/liga/jogar/page.tsx` |
+| POST | `/api/torneios/etapa-externa` | AdminOnly | `LancarEtapaExterna` (128) | `torneioApi.lancarEtapaExterna` | `components/liga/admin/LancarEtapa.tsx` |
+| POST | `/api/torneios/etapa-externa/simular` | AdminOnly | `SimularEtapaExterna` (122) | `torneioApi.simularEtapaExterna` | `components/liga/admin/LancarEtapa.tsx` |
+| GET | `/api/torneios/{id:guid}` | público | `Publico` (207) | `torneioApi.publico` | `app/liga/torneio/[id]/page.tsx` |
+| POST | `/api/torneios/{id:guid}/check-in` | logado | `CheckInProprio` (146) | `torneioApi.checkInProprio` | `app/liga/jogar/page.tsx` |
 | POST | `/api/torneios/{id:guid}/codigo` | AdminOnly | `NovoCodigo` (49) | `torneioApi.novoCodigo` | `components/liga/PainelTorneio.tsx` |
-| POST | `/api/torneios/{id:guid}/desistir` | logado | `Desistir` (179) | `torneioApi.desistir` | `app/liga/jogar/page.tsx` |
-| POST | `/api/torneios/{id:guid}/encerrar` | AdminOnly | `Encerrar` (106) | `torneioApi.encerrar` | `components/liga/PainelTorneio.tsx` |
-| PUT | `/api/torneios/{id:guid}/meu-deck` | logado | `MeuDeck` (162) | `torneioApi.meuDeck` | `app/liga/jogar/page.tsx` |
-| GET | `/api/torneios/{id:guid}/minha-mesa` | logado | `MinhaMesa` (149) | `torneioApi.minhaMesa` | `app/liga/jogar/page.tsx` |
+| POST | `/api/torneios/{id:guid}/desistir` | logado | `Desistir` (188) | `torneioApi.desistir` | `app/liga/jogar/page.tsx` |
+| POST | `/api/torneios/{id:guid}/encerrar` | AdminOnly | `Encerrar` (115) | `torneioApi.encerrar` | `components/liga/PainelTorneio.tsx` |
+| PUT | `/api/torneios/{id:guid}/meu-deck` | logado | `MeuDeck` (171) | `torneioApi.meuDeck` | `app/liga/jogar/page.tsx` |
+| GET | `/api/torneios/{id:guid}/minha-mesa` | logado | `MinhaMesa` (158) | `torneioApi.minhaMesa` | `app/liga/jogar/page.tsx` |
 | GET | `/api/torneios/{id:guid}/painel` | AdminOnly | `Painel` (36) | `torneioApi.painel` | `app/admin/liguinha/[id]/page.tsx`<br>`components/liga/PainelTorneio.tsx` |
 | PUT | `/api/torneios/{id:guid}/participantes/{participantId:guid}/check-in` | AdminOnly | `CheckIn` (54) | `torneioApi.checkIn` | `components/liga/PainelTorneio.tsx`<br>`components/liga/admin/JogadoresTorneio.tsx` |
+| DELETE | `/api/torneios/{id:guid}/participantes/{participantId:guid}/desistencia` | AdminOnly | `DesfazerDesistencia` (106) | `torneioApi.desfazerDesistencia` | `components/liga/PainelTorneio.tsx` |
 | POST | `/api/torneios/{id:guid}/participantes/{participantId:guid}/desistencia` | AdminOnly | `Desistencia` (97) | `torneioApi.desistencia` | `components/liga/PainelTorneio.tsx` |
 | PUT | `/api/torneios/{id:guid}/partidas/{partidaId:guid}` | AdminOnly | `Resolver` (80) | `torneioApi.resolver` | `components/liga/PainelTorneio.tsx` |
 | PUT | `/api/torneios/{id:guid}/partidas/{partidaId:guid}/pronto` | AdminOnly | `MesaPronta` (89) | `torneioApi.mesaPronta` | `components/liga/PainelTorneio.tsx` |
-| POST | `/api/torneios/{id:guid}/partidas/{partidaId:guid}/resultado` | logado | `LancarResultado` (153) | `torneioApi.lancar` | `app/liga/jogar/page.tsx` |
+| POST | `/api/torneios/{id:guid}/partidas/{partidaId:guid}/resultado` | logado | `LancarResultado` (162) | `torneioApi.lancar` | `app/liga/jogar/page.tsx` |
 | POST | `/api/torneios/{id:guid}/preparar` | AdminOnly | `Preparar` (41) | `torneioApi.preparar` | `components/liga/PainelTorneio.tsx`<br>`components/liga/admin/CriarTorneio.tsx` |
-| POST | `/api/torneios/{id:guid}/pronto` | logado | `Pronto` (171) | `torneioApi.pronto` | `app/liga/jogar/page.tsx` |
+| POST | `/api/torneios/{id:guid}/pronto` | logado | `Pronto` (180) | `torneioApi.pronto` | `app/liga/jogar/page.tsx` |
 | POST | `/api/torneios/{id:guid}/rodadas` | AdminOnly | `GerarRodada` (72) | `torneioApi.gerarRodada` | `components/liga/PainelTorneio.tsx` |
 | POST | `/api/torneios/{id:guid}/rodadas/atual/comecar` | AdminOnly | `ComecarRodada` (63) | `torneioApi.comecarRodada` | `components/liga/PainelTorneio.tsx` |
-| GET | `/api/torneios/{id:guid}/rodadas/{numero:int}` | público | `Rodada` (193) | `torneioApi.rodada` | `components/liga/admin/HistoricoRodadas.tsx` |
+| GET | `/api/torneios/{id:guid}/rodadas/{numero:int}` | público | `Rodada` (211) | `torneioApi.rodada` | `components/liga/admin/HistoricoRodadas.tsx` |
+| POST | `/api/torneios/{id:guid}/voltar` | logado | `Voltar` (197) | `torneioApi.voltar` | `app/liga/jogar/page.tsx` |
 
 ## Upload
 
@@ -502,7 +530,7 @@
 
 | Método | Rota | Quem | Ação (linha) | Função no front | Telas |
 |---|---|---|---|---|---|
-| POST | `/api/upload/image` | AdminOnly | `UploadImage` (57) | `uploadApi.image` | `app/admin/campeonatos/page.tsx`<br>`app/admin/site/page.tsx`<br>`components/admin/ImageUpload.tsx` |
+| POST | `/api/upload/image` | AdminOnly | `UploadImage` (57) | `uploadApi.image` | `app/admin/campeonatos/page.tsx`<br>`app/admin/site/page.tsx`<br>`components/admin/CadastroCarta.tsx`<br>`components/admin/CartasDaLoja.tsx`<br>`components/admin/ImageUpload.tsx` |
 | POST | `/api/upload/marketplace-image` | logado | `UploadMarketplaceImage` (70) | `marketplaceApi.uploadImage` | `app/admin/marketplace/page.tsx` |
 | POST | `/api/upload/profile-image` | logado | `UploadProfileImage` (80) | `authApi.uploadProfileImage` | `app/cliente/perfil/page.tsx` |
 
@@ -512,19 +540,19 @@
 
 | Método | Rota | Quem | Ação (linha) | Função no front | Telas |
 |---|---|---|---|---|---|
-| GET | `/api/user` | AdminOnly | `GetAll` (52) | `userApi.list` | `app/admin/campeonatos/page.tsx`<br>`app/admin/crediario/page.tsx`<br>`app/admin/dashboard/page.tsx`<br>`app/admin/reservas/page.tsx`<br>`app/admin/usuarios/page.tsx`<br>`app/admin/venda-avulsa/page.tsx`<br>`components/liga/admin/EscolherCliente.tsx`<br>`components/liga/admin/JogadoresTorneio.tsx` |
+| GET | `/api/user` | AdminOnly | `GetAll` (52) | `userApi.list` | `app/admin/campeonatos/page.tsx`<br>`app/admin/crediario/page.tsx`<br>`app/admin/dashboard/page.tsx`<br>`app/admin/reservas/page.tsx`<br>`app/admin/usuarios/page.tsx`<br>`components/admin/PdvVenda.tsx`<br>`components/liga/admin/EscolherCliente.tsx`<br>`components/liga/admin/JogadoresTorneio.tsx` |
 | POST | `/api/user` | AdminOnly | `AdminCreate` (63) | `userApi.adminCreate` | `app/admin/reservas/page.tsx`<br>`app/admin/usuarios/page.tsx`<br>`components/liga/admin/JogadoresTorneio.tsx` |
 | DELETE | `/api/user/me` | CustomerOrAdmin | `DeleteMe` (135) | `userApi.deleteMe` | — |
 | GET | `/api/user/me` | logado | `GetMe` (90) | `userApi.me` | `app/cliente/decks/[id]/page.tsx`<br>`app/cliente/page.tsx`<br>`app/cliente/perfil/page.tsx`<br>`app/produtos/[id]/page.tsx`<br>`components/CompleteProfileGuard.tsx` |
 | PUT | `/api/user/me` | CustomerOrAdmin | `UpdateMe` (105) | `userApi.updateMe` | `app/cliente/perfil/page.tsx` |
-| GET | `/api/user/me/preferences` | logado | `GetPreferences` (413) | `userApi.getPreferences` | `contexts/PreferencesContext.tsx` |
-| PUT | `/api/user/me/preferences` | logado | `UpdatePreferences` (429) | `userApi.updatePreferences` | `contexts/PreferencesContext.tsx` |
-| DELETE | `/api/user/{id:guid}` | AdminOnly | `DeleteUser` (497) | `userApi.adminDelete` | `app/admin/usuarios/page.tsx` |
-| GET | `/api/user/{id:guid}` | AdminOnly | `GetById` (159) | `userApi.getById` | `app/admin/venda-avulsa/page.tsx` |
+| GET | `/api/user/me/preferences` | logado | `GetPreferences` (416) | `userApi.getPreferences` | `contexts/PreferencesContext.tsx` |
+| PUT | `/api/user/me/preferences` | logado | `UpdatePreferences` (432) | `userApi.updatePreferences` | `contexts/PreferencesContext.tsx` |
+| DELETE | `/api/user/{id:guid}` | AdminOnly | `DeleteUser` (500) | `userApi.adminDelete` | `app/admin/usuarios/page.tsx` |
+| GET | `/api/user/{id:guid}` | AdminOnly | `GetById` (159) | `userApi.getById` | `components/admin/PdvVenda.tsx` |
 | PUT | `/api/user/{id:guid}` | AdminOnly | `AdminUpdateUser` (226) | `userApi.adminUpdate` | `app/admin/usuarios/page.tsx` |
 | POST | `/api/user/{id:guid}/balance` | AdminOnly | `AdjustBalance` (203) | `userApi.adjustBalance` | `app/admin/usuarios/page.tsx` |
 | GET | `/api/user/{id:guid}/historico` | AdminOnly | `GetHistorico` (279) | `userApi.historico` | `app/admin/usuarios/page.tsx` |
-| PUT | `/api/user/{id:guid}/perfil` | AdminOnly | `AtualizarPerfil` (450) | `userApi.adminUpdatePerfil` | `app/admin/usuarios/page.tsx` |
+| PUT | `/api/user/{id:guid}/perfil` | AdminOnly | `AtualizarPerfil` (453) | `userApi.adminUpdatePerfil` | `app/admin/usuarios/page.tsx` |
 | POST | `/api/user/{id:guid}/points` | AdminOnly | `AddPoints` (177) | `userApi.addPoints` | `app/admin/usuarios/page.tsx` |
 | PUT | `/api/user/{id:guid}/reset-password` | AdminOnly | `AdminResetPassword` (253) | `userApi.adminResetPassword` | `app/admin/usuarios/page.tsx` |
 
@@ -534,12 +562,15 @@
 
 | Método | Rota | Quem | Ação (linha) | Função no front | Telas |
 |---|---|---|---|---|---|
-| POST | `/api/venda-avulsa` | AdminOnly | `Register` (45) | `vendaAvulsaApi.register` | `app/admin/venda-avulsa/page.tsx` |
-| POST | `/api/venda-avulsa/backfill-costs` | AdminOnly | `BackfillCosts` (155) | `vendaAvulsaApi.backfillCosts` | `app/admin/financeiro/page.tsx` |
-| GET | `/api/venda-avulsa/by-date` | AdminOnly | `GetByDate` (84) | `vendaAvulsaApi.byDate` | `app/admin/venda-avulsa/page.tsx` |
-| GET | `/api/venda-avulsa/recent` | AdminOnly | `GetRecent` (72) | — | — |
-| POST | `/api/venda-avulsa/{id}/estornar` | AdminOnly | `Estornar` (127) | `vendaAvulsaApi.estornar` | `app/admin/venda-avulsa/page.tsx` |
-| PATCH | `/api/venda-avulsa/{id}/pagamento` | AdminOnly | `EditarPagamento` (106) | `vendaAvulsaApi.editarPagamento` | `app/admin/venda-avulsa/page.tsx` |
+| POST | `/api/venda-avulsa` | AdminOnly | `Register` (88) | `vendaAvulsaApi.register` | `components/admin/PdvVenda.tsx` |
+| POST | `/api/venda-avulsa/backfill-costs` | AdminOnly | `BackfillCosts` (198) | `vendaAvulsaApi.backfillCosts` | `app/admin/financeiro/page.tsx` |
+| GET | `/api/venda-avulsa/by-date` | AdminOnly | `GetByDate` (127) | `vendaAvulsaApi.byDate` | `app/admin/venda-avulsa/page.tsx` |
+| POST | `/api/venda-avulsa/pix` | AdminOnly | `GerarPix` (47) | `vendaAvulsaApi.gerarPix` | `components/admin/PdvVenda.tsx` |
+| POST | `/api/venda-avulsa/pix/{txid}/cancelar` | AdminOnly | `CancelarPix` (66) | `vendaAvulsaApi.cancelarPix` | `components/admin/PdvVenda.tsx` |
+| GET | `/api/venda-avulsa/pix/{txid}/status` | AdminOnly | `StatusPix` (60) | `vendaAvulsaApi.statusPix` | `components/admin/PdvVenda.tsx` |
+| GET | `/api/venda-avulsa/recent` | AdminOnly | `GetRecent` (115) | — | — |
+| POST | `/api/venda-avulsa/{id}/estornar` | AdminOnly | `Estornar` (170) | `vendaAvulsaApi.estornar` | `app/admin/venda-avulsa/page.tsx` |
+| PATCH | `/api/venda-avulsa/{id}/pagamento` | AdminOnly | `EditarPagamento` (149) | `vendaAvulsaApi.editarPagamento` | `app/admin/venda-avulsa/page.tsx` |
 
 ## Vigia
 

@@ -1301,6 +1301,166 @@ public class ReservationControllerTests
         (await db.Notifications.AnyAsync(n => n.UserId == cliente.Id)).Should().BeFalse("o aviso é da loja, não do cliente");
     }
 
+    // ── Avisos pra equipe (v1.88.0, chave avisos-pra-equipe): o operador do balcão só sabia abrindo a tela ──
+
+    private static async Task<User> SeedOperadorAsync(AppDbContext db, string nome, params string[] permissoes)
+    {
+        var perfil = new Perfil { Nome = $"Perfil {nome}", PermissoesJson = System.Text.Json.JsonSerializer.Serialize(permissoes) };
+        db.Perfis.Add(perfil);
+        var op = await SeedUserAsync(db, nome);
+        op.Role = UserRole.Operator;
+        op.PerfilId = perfil.Id;
+        await db.SaveChangesAsync();
+        return op;
+    }
+
+    [Fact]
+    public async Task Carrinho_AvisaOOperadorComPreVendas_ENaoOSemPermissao()
+    {
+        var db = CreateDb(nameof(ReservationControllerTests));
+        var cliente = await SeedUserAsync(db, "Priscila");
+        var admin = await SeedUserAsync(db, "Maikon");
+        admin.Role = UserRole.Admin; await db.SaveChangesAsync();
+        var balcao = await SeedOperadorAsync(db, "Balcão", Permissao.Estoque, Permissao.Pdv);
+        var caixa  = await SeedOperadorAsync(db, "Caixa", Permissao.Pdv);
+        var produto = await SeedProductAsync(db, stock: 3);
+        var controller = CreateController(db, loggedUserId: cliente.Id, funcionalidades: Chaves(db));
+
+        Corpo(await controller.CreateCart(Carrinho(produto)));
+
+        (await db.Notifications.CountAsync(n => n.UserId == admin.Id)).Should().Be(1);
+        (await db.Notifications.CountAsync(n => n.UserId == balcao.Id)).Should().Be(1, "quem tem Pré-vendas recebe o pedido");
+        (await db.Notifications.AnyAsync(n => n.UserId == caixa.Id)).Should().BeFalse("sem Pré-vendas, o pedido não é dele");
+    }
+
+    [Fact]
+    public async Task Carrinho_ChaveDesligada_SoOsAdminsSaoAvisados()
+    {
+        var db = CreateDb(nameof(ReservationControllerTests));
+        var cliente = await SeedUserAsync(db, "Priscila");
+        var admin = await SeedUserAsync(db, "Maikon");
+        admin.Role = UserRole.Admin; await db.SaveChangesAsync();
+        var balcao = await SeedOperadorAsync(db, "Balcão", Permissao.Estoque);
+        var produto = await SeedProductAsync(db, stock: 3);
+        var chaves = Chaves(db);
+        await chaves.DefinirAsync(Funcionalidades.AvisosPraEquipe, false, admin.Id);
+        var controller = CreateController(db, loggedUserId: cliente.Id, funcionalidades: chaves);
+
+        Corpo(await controller.CreateCart(Carrinho(produto)));
+
+        (await db.Notifications.CountAsync(n => n.UserId == admin.Id)).Should().Be(1);
+        (await db.Notifications.AnyAsync(n => n.UserId == balcao.Id)).Should().BeFalse("jeito antigo: aviso só pra admin");
+    }
+
+    [Fact]
+    public async Task Carrinho_QuemIgnorouOTipo_RecebeJaLidoESemPush()
+    {
+        var db = CreateDb(nameof(ReservationControllerTests));
+        var cliente = await SeedUserAsync(db, "Priscila");
+        var admin = await SeedUserAsync(db, "Maikon");
+        admin.Role = UserRole.Admin;
+        // "Ignorar este tipo" no sininho grava o começo do título nas preferências
+        admin.PreferencesJson = """{"notifications":{"soundEnabled":true,"browserEnabled":true,"silenciados":["pré-venda nova"]}}""";
+        await db.SaveChangesAsync();
+        var balcao = await SeedOperadorAsync(db, "Balcão", Permissao.Estoque);
+        var produto = await SeedProductAsync(db, stock: 3);
+        var controller = CreateController(db, loggedUserId: cliente.Id, funcionalidades: Chaves(db));
+
+        Corpo(await controller.CreateCart(Carrinho(produto)));
+
+        var doAdmin = await db.Notifications.SingleAsync(n => n.UserId == admin.Id);
+        doAdmin.Title.Should().StartWith("Pré-venda nova");
+        doAdmin.ReadAt.Should().NotBeNull("ignorado continua na lista, mas não conta no sininho");
+        (await db.Notifications.SingleAsync(n => n.UserId == balcao.Id)).ReadAt.Should().BeNull("quem não ignorou é avisado normal");
+
+        var equipe = await EquipeDaLoja.QuemRecebeAsync(db);
+        EquipeDaLoja.QuemOuve(equipe, doAdmin.Title).Select(m => m.Id).Should().BeEquivalentTo([balcao.Id], "push e e-mail pulam quem ignorou");
+        EquipeDaLoja.QuemOuve(equipe, "Fila de espera: Priscila").Should().HaveCount(2, "ignorar um tipo não cala os outros");
+    }
+
+    [Fact]
+    public async Task Push_QuemIgnorouOTipo_FicaDeFora_MesmoForaDaEquipe()
+    {
+        // O resumo do crediário (e outros) manda push direto, sem passar pelo EquipeDaLoja.Avisar:
+        // o PushService filtra por aqui, então o "Ignorar este tipo" vale pra eles também.
+        var db = CreateDb(nameof(ReservationControllerTests));
+        var calado = await SeedUserAsync(db, "Maikon");
+        calado.PreferencesJson = """{"notifications":{"silenciados":["Crediário hoje"]}}""";
+        var outro = await SeedUserAsync(db, "Balcão");
+        var semPreferencia = await SeedUserAsync(db, "Caixa");
+        outro.PreferencesJson = """{"notifications":{"silenciados":["Fila de espera"]}}""";
+        await db.SaveChangesAsync();
+        Guid[] todos = [calado.Id, outro.Id, semPreferencia.Id];
+
+        (await EquipeDaLoja.QuemNaoSilenciouAsync(db, todos, "Crediário hoje"))
+            .Should().BeEquivalentTo([outro.Id, semPreferencia.Id]);
+        (await EquipeDaLoja.QuemNaoSilenciouAsync(db, todos, "Crediário hoje: 2 em atraso"))
+            .Should().NotContain(calado.Id, "o tipo é o começo do título");
+        (await EquipeDaLoja.QuemNaoSilenciouAsync(db, todos, "Pré-venda nova: Ana"))
+            .Should().BeEquivalentTo(todos, "ninguém ignorou esse tipo");
+    }
+
+    [Theory]
+    [InlineData("Fila de espera: Ana", "Fila de espera")]
+    [InlineData("Pix pago: pedido de Ana", "Pix pago")]
+    [InlineData("Pix pago de pedido cancelado: reembolso pendente", "Pix pago de pedido cancelado")]
+    [InlineData("Pedido pago sem venda registrada", "Pedido pago sem venda registrada")]
+    public void TipoDoAviso_EOComecoAntesDosDoisPontos(string titulo, string tipo) =>
+        EquipeDaLoja.TipoDoAviso(titulo).Should().Be(tipo);
+
+    [Fact]
+    public async Task ContarAbertos_ContaPedidoNaoItem_ESoOQueFaltaCobrarOuEntregar()
+    {
+        var db = CreateDb(nameof(ReservationControllerTests));
+        var cliente = await SeedUserAsync(db, "Priscila");
+        var a = await SeedProductAsync(db, stock: 5);
+        var b = await SeedProductAsync(db, stock: 5);
+        var controller = CreateController(db, loggedUserId: cliente.Id, funcionalidades: Chaves(db));
+        var pedido = new CreateReservationCartRequest
+        {
+            Items = [new CreateReservationCartItem { ProductId = a.Id, Quantity = 1 }, new CreateReservationCartItem { ProductId = b.Id, Quantity = 1 }],
+            PaymentMethod = "retirada",
+        };
+        Corpo(await controller.CreateCart(pedido));
+        db.ProductReservations.Add(new ProductReservation
+        {
+            ReservationGroupId = Guid.NewGuid(), UserId = cliente.Id, ProductId = a.Id,
+            Kind = "pre_venda", Status = "fulfilled",
+        });
+        await db.SaveChangesAsync();
+
+        var corpo = Corpo(await controller.ContarAbertos());
+
+        Campo<int>(corpo, "count").Should().Be(1, "o carrinho de 2 itens é um pedido só e o retirado não conta");
+    }
+
+    [Theory]
+    [InlineData(true, 1)]
+    [InlineData(false, 0)]
+    public async Task Carrinho_SoFilaDeEspera_AvisaALojaSoComAChaveLigada(bool ligada, int avisos)
+    {
+        var db = CreateDb(nameof(ReservationControllerTests));
+        var cliente = await SeedUserAsync(db, "Priscila");
+        var admin = await SeedUserAsync(db, "Maikon");
+        admin.Role = UserRole.Admin; await db.SaveChangesAsync();
+        var semEstoque = await SeedProductAsync(db, stock: 0);
+        semEstoque.IsPreVenda = true; await db.SaveChangesAsync(); // fila só existe em produto de pré-venda
+        var chaves = Chaves(db);
+        await chaves.DefinirAsync(Funcionalidades.AvisosPraEquipe, ligada, admin.Id);
+        var controller = CreateController(db, loggedUserId: cliente.Id, funcionalidades: chaves);
+        var pedido = new CreateReservationCartRequest
+        {
+            Items = [new CreateReservationCartItem { ProductId = semEstoque.Id, Quantity = 1 }],
+            PaymentMethod = "pix", AllowFilaFallback = true,
+        };
+
+        Corpo(await controller.CreateCart(pedido));
+
+        var recebidos = await db.Notifications.AsNoTracking().Where(n => n.UserId == admin.Id).ToListAsync();
+        recebidos.Should().HaveCount(avisos);
+        if (ligada) recebidos[0].Title.Should().Be("Fila de espera: Priscila");
+    }
+
     // ── Tela de pedidos lenta (29/10): o status de cada pedido ia ao Inter, até de Pix já vencido ──
 
     [Theory]
@@ -1347,5 +1507,81 @@ public class ReservationControllerTests
         item.PixExpiraEm.Should().NotBeNull();
         reconciliacao.Verify(x => x.ReconciliarAsync(It.IsAny<PixCobranca>(), It.IsAny<Guid?>()), Times.Never(),
             "a listagem lê o que está gravado; quem confere no Inter é o robô ou a tela do pedido");
+    }
+
+    // ── Avisos pro cliente (v1.97.0, chave avisos-pedido-cliente): o cliente não sabia do cancelamento ──
+
+    private static Task<List<string>> AvisosDoClienteAsync(AppDbContext db, Guid clienteId) =>
+        db.Notifications.AsNoTracking().Where(n => n.UserId == clienteId).Select(n => n.Title).ToListAsync();
+
+    [Theory]
+    [InlineData(true, 1)]
+    [InlineData(false, 0)]
+    public async Task Cancelar_PelaLoja_AvisaOClienteSoComAChaveLigada(bool ligada, int avisos)
+    {
+        var db = CreateDb(nameof(ReservationControllerTests));
+        var cliente = await SeedUserAsync(db);
+        var produto = await SeedProductAsync(db, stock: 5);
+        var itens = await SeedCarrinhoAsync(db, cliente.Id, Guid.NewGuid(), (produto.Id, 1));
+        var adminId = Guid.NewGuid();
+        await Chaves(db).DefinirAsync(Funcionalidades.AvisosPedidoCliente, ligada, adminId);
+        var andamento = CreateServicos(db).Andamento;
+
+        await andamento.CancelarAsync(itens[0].Id, new Ator(adminId, "Maikon", EhAdmin: true));
+
+        var titulos = await AvisosDoClienteAsync(db, cliente.Id);
+        titulos.Count(t => t == "Pedido cancelado").Should().Be(avisos);
+        if (ligada)
+            (await db.Notifications.AsNoTracking().Where(n => n.UserId == cliente.Id).Select(n => n.Body).ToListAsync())
+                .Should().OnlyContain(b => b.Contains("Booster Pack"));
+    }
+
+    [Fact]
+    public async Task Cancelar_PeloProprioCliente_NaoAvisa()
+    {
+        var db = CreateDb(nameof(ReservationControllerTests));
+        var cliente = await SeedUserAsync(db);
+        var produto = await SeedProductAsync(db, stock: 5);
+        var itens = await SeedCarrinhoAsync(db, cliente.Id, Guid.NewGuid(), (produto.Id, 1));
+        var andamento = CreateServicos(db).Andamento;
+
+        await andamento.CancelarAsync(itens[0].Id, new Ator(cliente.Id, cliente.Name, EhAdmin: false));
+
+        (await AvisosDoClienteAsync(db, cliente.Id)).Should().BeEmpty("foi ele mesmo quem cancelou");
+    }
+
+    [Fact]
+    public async Task MarcarCancelado_PeloPainel_AvisaOCliente()
+    {
+        var db = CreateDb(nameof(ReservationControllerTests));
+        var cliente = await SeedUserAsync(db);
+        var produto = await SeedProductAsync(db, stock: 5);
+        var itens = await SeedCarrinhoAsync(db, cliente.Id, Guid.NewGuid(), (produto.Id, 1));
+        var andamento = CreateServicos(db).Andamento;
+
+        await andamento.AtualizarStatusAsync(itens[0].Id, "cancelled", new Ator(Guid.NewGuid(), "Maikon", EhAdmin: true));
+
+        (await AvisosDoClienteAsync(db, cliente.Id)).Should().Equal("Pedido cancelado");
+    }
+
+    [Theory]
+    [InlineData(true, 1)]
+    [InlineData(false, 0)]
+    public async Task RegistrarPagamento_AvisaOClienteSoComAChaveLigada(bool ligada, int avisos)
+    {
+        var db = CreateDb(nameof(ReservationControllerTests));
+        var cliente = await SeedUserAsync(db);
+        var produto = await SeedProductAsync(db, stock: 5);
+        var groupId = Guid.NewGuid();
+        await SeedCarrinhoAsync(db, cliente.Id, groupId, (produto.Id, 1));
+        var adminId = Guid.NewGuid();
+        await Chaves(db).DefinirAsync(Funcionalidades.AvisosPedidoCliente, ligada, adminId);
+        var (venda, _) = CreateVendaSpyComId("venda-x");
+        var andamento = CreateServicos(db, vendaService: venda).Andamento;
+
+        await andamento.RegistrarPagamentoAsync(groupId, new HomologarRequest { PaymentMethod = "Dinheiro" },
+            new Ator(adminId, "Maikon", EhAdmin: true));
+
+        (await AvisosDoClienteAsync(db, cliente.Id)).Count(t => t == "Pagamento registrado ✅").Should().Be(avisos);
     }
 }

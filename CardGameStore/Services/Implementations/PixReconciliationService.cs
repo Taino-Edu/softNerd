@@ -18,6 +18,7 @@ using CardGameStore.DTOs;
 using CardGameStore.Models.PostgreSQL;
 using CardGameStore.Services.Interfaces;
 using Microsoft.EntityFrameworkCore;
+using CardGameStore.Services.Pedidos;
 
 namespace CardGameStore.Services.Implementations;
 
@@ -30,13 +31,15 @@ public class PixReconciliationService : IPixReconciliationService
     private readonly IPushService     _push;
     private readonly ILogger<PixReconciliationService> _logger;
     private readonly PedidoVendaService? _pedidoVenda;
+    private readonly PdvPixVendaService? _pdvPixVenda;
 
     public PixReconciliationService(
         AppDbContext db, InterSyncService inter, IComandaService comanda,
         IEmailService email, IPushService push, ILogger<PixReconciliationService> logger,
-        PedidoVendaService? pedidoVenda = null)
+        PedidoVendaService? pedidoVenda = null, PdvPixVendaService? pdvPixVenda = null)
     {
         _pedidoVenda = pedidoVenda;
+        _pdvPixVenda = pdvPixVenda;
         _db      = db;
         _inter   = inter;
         _comanda = comanda;
@@ -49,6 +52,9 @@ public class PixReconciliationService : IPixReconciliationService
     /// envio lento seguraria o lock, e um rollback avisaria de um pagamento que
     /// não foi confirmado.</summary>
     private sealed record AvisoPendente(Guid UserId, string Titulo, string Corpo, string Link);
+
+    /// <summary>Push pra equipe da loja que também só sai depois do commit (pedido do site pago).</summary>
+    private sealed record AvisoDaEquipe(List<Guid> Ids, string Titulo, string Corpo);
 
     public async Task<PixReconciliationResult> ReconciliarAsync(PixCobranca pix, Guid? adminId = null)
     {
@@ -74,6 +80,9 @@ public class PixReconciliationService : IPixReconciliationService
 
         ComandaDto? comandaFechada = null;
         AvisoPendente? aviso = null;
+        AvisoDaEquipe? avisoEquipe = null;
+        AvisoDoCliente? avisoCliente = null;
+        Guid? comprovanteDaInscricao = null;
         var baixaEfetuada = false;
 
         // Transação manual precisa rodar dentro da execution strategy
@@ -114,13 +123,13 @@ public class PixReconciliationService : IPixReconciliationService
                     break;
                 case PixCobrancaOrigem.Campeonato:
                     aviso = await BaixarCampeonatoAsync(pix);
+                    if (aviso is not null) comprovanteDaInscricao = pix.ChampionshipParticipantId;
                     break;
                 case PixCobrancaOrigem.Reserva:
-                    await BaixarReservaAsync(pix);
+                    (avisoEquipe, avisoCliente) = await BaixarReservaAsync(pix);
                     break;
-                // VendaAvulsa existe no enum mas nenhum fluxo gera cobrança com ela — nada a baixar.
+                // Pix do PDV (chave "pdv-pix-qr"): a venda é gravada depois do commit (mora no Mongo).
                 case PixCobrancaOrigem.VendaAvulsa:
-                    _logger.LogInformation("Cobrança Pix {TxId} de VendaAvulsa paga — origem sem baixa automatizada, ignorando.", pix.TxId);
                     break;
             }
 
@@ -137,10 +146,39 @@ public class PixReconciliationService : IPixReconciliationService
 
         // Pedido do site pago = venda do dia. Fora da transação: a venda mora no Mongo. Falha aqui não desfaz a baixa — o serviço avisa
         // os admins e o "Homologar" continua resolvendo.
+        // Pix do PDV pago = a venda montada no caixa entra agora, mesmo com a tela do PDV fechada (robô).
+        // Falha aqui não desfaz a baixa: a tela mostra o motivo e o Vigia avisa (pix-pdv-sem-venda).
+        if (pix.Origem == PixCobrancaOrigem.VendaAvulsa && _pdvPixVenda is not null)
+        {
+            try { await _pdvPixVenda.RegistrarVendaDoPagamentoAsync(pix); }
+            catch (Exception ex) { _logger.LogError(ex, "Venda do PDV não registrada após o Pix {TxId}.", pix.TxId); }
+        }
+
         if (pix.Origem == PixCobrancaOrigem.Reserva && _pedidoVenda is not null)
         {
             try { await _pedidoVenda.RegistrarVendaDoPagamentoAsync(pix); }
             catch (Exception ex) { _logger.LogError(ex, "Venda do pedido não registrada após o Pix {TxId}.", pix.TxId); }
+        }
+
+        if (avisoEquipe is not null)
+        {
+            try { await _push.SendToManyAsync(avisoEquipe.Ids, avisoEquipe.Titulo, avisoEquipe.Corpo, "/admin/reservas"); }
+            catch (Exception ex) { _logger.LogWarning(ex, "Push do pedido pago não saiu pra loja (tx {TxId}).", pix.TxId); }
+        }
+
+        if (avisoCliente is not null)
+        {
+            // Chave "avisos-pedido-cliente": o sininho já está gravado; falha de push não desfaz o pagamento.
+            try { await _push.SendAsync(avisoCliente.UserId, avisoCliente.Titulo, avisoCliente.Corpo, AvisoDoCliente.Link, avisoCliente.Imagem); }
+            catch (Exception ex) { _logger.LogWarning(ex, "Push do pedido pago não saiu pro cliente (tx {TxId}).", pix.TxId); }
+        }
+
+        // Chave "comprovante-inscricao": a vaga ficou garantida — comprovante por e-mail (melhor-esforço, depois do commit)
+        if (comprovanteDaInscricao is Guid participanteId)
+        {
+            await Campeonatos.EmailDaInscricao.EnviarComprovanteAsync(_db, _email, _logger, participanteId);
+            // Chave "aviso-inscricao-loja": a equipe fica sabendo que a vaga foi paga
+            await Campeonatos.AvisoDaInscricaoPraLoja.AvisarAsync(_db, _push, _logger, participanteId, pix.ValorEmCentavos);
         }
 
         if (aviso is not null)
@@ -365,9 +403,9 @@ public class PixReconciliationService : IPixReconciliationService
     //     no lançamento financeiro (o valor cobrado incluía esse item).
     // Cobranças antigas (sem snapshot, null) caem no comportamento legado: quitar
     // o grupo inteiro — é o que a tela/robô já faziam antes desta vinculação.
-    private async Task BaixarReservaAsync(PixCobranca pix)
+    private async Task<(AvisoDaEquipe? Equipe, AvisoDoCliente? Cliente)> BaixarReservaAsync(PixCobranca pix)
     {
-        if (pix.ReservationGroupId is null) return;
+        if (pix.ReservationGroupId is null) return (null, null);
         var groupId = pix.ReservationGroupId.Value;
 
         HashSet<Guid>? snapshot = null;
@@ -388,11 +426,15 @@ public class PixReconciliationService : IPixReconciliationService
         var itens = await _db.ProductReservations
             .Where(r => r.ReservationGroupId == groupId && r.Kind == "pre_venda" && r.Status == "active")
             .ToListAsync();
+        var quitados = 0;
+        var pagos = new List<Guid>();
         foreach (var r in itens)
         {
             if (snapshot is not null && !snapshot.Contains(r.Id)) continue;
             r.ExpiresAt     = null;
             r.PaymentMethod = "pix";
+            quitados++;
+            pagos.Add(r.Id);
         }
 
         // Itens do snapshot cancelados entre a geração e o pagamento: o cliente pagou
@@ -418,6 +460,7 @@ public class PixReconciliationService : IPixReconciliationService
                     r.ExpiresAt     = null;
                     r.PaymentMethod = "pix";
                     reativados++;
+                    pagos.Add(r.Id);
                 }
                 await AvisarAdminsPixDePedidoCanceladoAsync(pix, cancelados[0].User?.Name, reativados, cancelados.Count - reativados);
             }
@@ -458,6 +501,52 @@ public class PixReconciliationService : IPixReconciliationService
                 Notes       = notas,
             });
         }
+
+        // A loja segue avisada só pelos itens quitados (o reativado já tem aviso próprio pros admins); o cliente é
+        // avisado sempre que algo dele ficou pago — inclusive o pedido que estava cancelado e voltou (Codex no PR #192).
+        var equipe = quitados > 0 ? await AvisarEquipePedidoPagoAsync(pix, groupId) : null;
+        return (equipe, await AvisarClientePedidoPagoAsync(pix, pagos));
+    }
+
+    /// <summary>
+    /// Chave "avisos-pedido-cliente": o cliente fica sabendo que o Pix caiu mesmo de tela fechada
+    /// (antes só via com a tela do Pix aberta). Gravado na transação da baixa; o push sai depois do commit.
+    /// </summary>
+    private async Task<AvisoDoCliente?> AvisarClientePedidoPagoAsync(PixCobranca pix, List<Guid> pagos)
+    {
+        if (pagos.Count == 0 || !await AvisoAoCliente.LigadoAsync(_db)) return null;
+        var itens = await _db.ProductReservations.AsNoTracking()
+            .Include(r => r.Product).Include(r => r.Variant)
+            .Where(r => pagos.Contains(r.Id))
+            .ToListAsync();
+        if (itens.Count == 0) return null;
+
+        var (titulo, corpo) = AvisoAoCliente.PixConfirmado(AvisoAoCliente.OQue(itens), pix.ValorEmCentavos);
+        return AvisoAoCliente.Gravar(_db, itens[0].UserId, titulo, corpo, itens[0].Product?.ImageUrl);
+    }
+
+    /// <summary>
+    /// Chave "avisos-pra-equipe": Pix de pedido do site caiu → sininho pra loja separar o pedido
+    /// (antes só o cliente sabia; a loja descobria abrindo Pré-vendas ou pelo e-mail do Inter).
+    /// Gravado na transação da baixa; o push sai depois do commit.
+    /// </summary>
+    private async Task<AvisoDaEquipe?> AvisarEquipePedidoPagoAsync(PixCobranca pix, Guid groupId)
+    {
+        if (!await EquipeDaLoja.AvisosPraEquipeAsync(_db)) return null;
+        var equipe = await EquipeDaLoja.QuemRecebeAsync(_db);
+        if (equipe.Count == 0) return null;
+
+        var cliente = await _db.ProductReservations.AsNoTracking()
+            .Where(r => r.ReservationGroupId == groupId)
+            .Select(r => r.User!.Name)
+            .FirstOrDefaultAsync();
+        var quem   = string.IsNullOrWhiteSpace(cliente) ? "Um cliente" : cliente;
+        var valor  = (pix.ValorEmCentavos / 100m).ToString("C", new System.Globalization.CultureInfo("pt-BR"));
+        var titulo = $"Pix pago: pedido de {quem}";
+        var corpo  = $"{quem} pagou {valor} no Pix pelo site. Separe o pedido: ele aguarda retirada em Pré-vendas.";
+
+        EquipeDaLoja.Avisar(_db, equipe, titulo, corpo, "/admin/reservas");
+        return new AvisoDaEquipe(EquipeDaLoja.QuemOuve(equipe, titulo).Select(m => m.Id).ToList(), titulo, corpo);
     }
 
     /// <summary>Tira do estoque de novo o item de um pedido reativado (mesmo decremento
@@ -487,9 +576,9 @@ public class PixReconciliationService : IPixReconciliationService
         var corpo = $"A comanda de {quem} recebeu {pago} no Pix, mas mudou depois do QR ({resto}). " +
                     "Ela continua aberta: feche registrando o Pix já recebido e o restante.";
 
-        var admins = await _db.Users.Where(u => u.Role == UserRole.Admin && u.IsActive).Select(u => u.Id).ToListAsync();
-        foreach (var id in admins)
-            _db.Notifications.Add(new Notification { UserId = id, Title = "Pix de comanda: conferir o fechamento", Body = corpo, Link = "/admin/dashboard" });
+        // Chave "avisos-pra-equipe": também quem cuida de comandas (desligada, só admins)
+        EquipeDaLoja.Avisar(_db, await EquipeDaLoja.QuemRecebeAsync(_db, Permissao.Comandas),
+            "Pix de comanda: conferir o fechamento", corpo, "/admin/dashboard");
     }
 
     /// <summary>Sininho pros admins: Pix caiu num pedido já cancelado (reativado ou reembolso pendente).</summary>
@@ -505,11 +594,6 @@ public class PixReconciliationService : IPixReconciliationService
             : ("Pix pago de pedido cancelado: pedido reativado",
                $"{quem} pagou {valor} num pedido que estava cancelado. O pedido voltou como pago e aguarda retirada.");
 
-        var admins = await _db.Users
-            .Where(u => u.Role == UserRole.Admin && u.IsActive)
-            .Select(u => u.Id)
-            .ToListAsync();
-        foreach (var id in admins)
-            _db.Notifications.Add(new Notification { UserId = id, Title = titulo, Body = corpo, Link = "/admin/reservas" });
+        EquipeDaLoja.Avisar(_db, await EquipeDaLoja.QuemRecebeAsync(_db), titulo, corpo, "/admin/reservas");
     }
 }

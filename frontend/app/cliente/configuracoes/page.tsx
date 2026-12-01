@@ -7,6 +7,7 @@ import toast, { Toaster } from 'react-hot-toast'
 import CabecalhoCliente from '@/components/cliente/CabecalhoCliente'
 import Link from 'next/link'
 import { UserPreferences } from '@/lib/api'
+import { useFuncionalidade } from '@/lib/useFuncionalidade'
 
 const C = {
   navy: '#0C3D5A', blue: '#1E4FD6', blue2: '#163CA8',
@@ -21,11 +22,15 @@ const CORNERS = [
   { value: 'top-left',     label: 'Superior esquerdo' },
 ] as const
 
+// shrink-0: com a descrição em duas linhas (celular) o flex espremia o trilho e a bolinha saía pra fora
 function Toggle({ value, onChange }: { value: boolean; onChange: (v: boolean) => void }) {
   return (
     <button
+      type="button"
+      role="switch"
+      aria-checked={value}
       onClick={() => onChange(!value)}
-      className="relative w-11 h-6 rounded-full transition-colors duration-200"
+      className="relative w-11 h-6 shrink-0 rounded-full transition-colors duration-200"
       style={{ backgroundColor: value ? C.blue : '#CBD5E1' }}
     >
       <span
@@ -38,6 +43,8 @@ function Toggle({ value, onChange }: { value: boolean; onChange: (v: boolean) =>
 
 export default function ClienteConfiguracoesPage() {
   const { prefs, loading, saving, update } = usePreferences()
+  const emailsDeCampeonato = useFuncionalidade('comprovante-inscricao') === true
+  const emailsDeCompra = useFuncionalidade('comprovante-compra') === true
   const [browserPermission, setBrowserPermission] = useState<NotificationPermission | 'unsupported'>('default')
 
   useEffect(() => {
@@ -149,6 +156,34 @@ export default function ClienteConfiguracoesPage() {
                 />
               </div>
             ))}
+
+            {/* v1.98.0 (chave comprovante-inscricao): o comprovante e a cobrança da inscrição vão por e-mail */}
+            {emailsDeCampeonato && (
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-sm font-bold" style={{ color: C.navy }}>E-mails de campeonato</p>
+                  <p className="text-xs mt-0.5" style={{ color: C.muted }}>
+                    Comprovante da inscrição e o aviso pra pagar quando a loja te inscreve
+                  </p>
+                </div>
+                <Toggle value={prefs.notifications.emailsInscricao !== false}
+                  onChange={v => set('notifications', { emailsInscricao: v })} />
+              </div>
+            )}
+
+            {/* v1.99.0 (chave comprovante-compra): o comprovante de cada compra por e-mail */}
+            {emailsDeCompra && (
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-sm font-bold" style={{ color: C.navy }}>E-mails de compra</p>
+                  <p className="text-xs mt-0.5" style={{ color: C.muted }}>
+                    Comprovante de cada compra (comanda, balcão e pedido do site)
+                  </p>
+                </div>
+                <Toggle value={prefs.notifications.emailsCompra !== false}
+                  onChange={v => set('notifications', { emailsCompra: v })} />
+              </div>
+            )}
           </div>
 
         </main>

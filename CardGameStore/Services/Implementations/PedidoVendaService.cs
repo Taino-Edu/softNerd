@@ -24,6 +24,10 @@ public class PedidoVendaService
     /// <summary>Prefixo do claim enquanto a venda está sendo gravada no Mongo.</summary>
     public const string Registrando = "registrando:";
 
+    /// <summary>"Vendedor" da venda que nasce quando o Pix do pedido do site cai — é por ele que a
+    /// ficha do cliente sabe que o desconto da venda é o do Pix (chave pix-pedido-com-desconto).</summary>
+    public const string VendedorPixDoSite = "Site (Pix)";
+
     private readonly AppDbContext _db;
     private readonly IVendaAvulsaService _vendas;
     private readonly ILogger<PedidoVendaService> _logger;
@@ -108,7 +112,7 @@ public class PedidoVendaService
                     ProductId = r.ProductId, VariantId = r.VariantId, Quantity = r.Quantity,
                     UnitPriceInCents = PrecoDoPedido(r),
                 }).ToList(),
-            }, pix.CriadoPorAdminId, "Site (Pix)");
+            }, pix.CriadoPorAdminId, VendedorPixDoSite);
 
             await _db.ProductReservations
                 .Where(r => ids.Contains(r.Id) && r.VendaAvulsaId == marca)
@@ -157,11 +161,10 @@ public class PedidoVendaService
             .Where(r => ids.Contains(r.Id) && r.VendaAvulsaId == marca)
             .ExecuteUpdateAsync(s => s.SetProperty(r => r.VendaAvulsaId, (string?)null));
 
+    // Chave "avisos-pra-equipe": vai também pros operadores com Pré-vendas (desligada, só admins).
     private async Task AvisarAdminsAsync(string titulo, string corpo)
     {
-        var admins = await _db.Users.Where(u => u.Role == UserRole.Admin && u.IsActive).Select(u => u.Id).ToListAsync();
-        foreach (var id in admins)
-            _db.Notifications.Add(new Notification { UserId = id, Title = titulo, Body = corpo, Link = "/admin/reservas" });
+        EquipeDaLoja.Avisar(_db, await EquipeDaLoja.QuemRecebeAsync(_db), titulo, corpo, "/admin/reservas");
         await _db.SaveChangesAsync();
     }
 }

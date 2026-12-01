@@ -48,6 +48,10 @@ public class VendaAvulsa
     /// "Site" × "Pré-venda" via ProductIsPreVenda, mesma tag que separa as colunas do kanban.</summary>
     public string? Origem { get; set; }
 
+    /// <summary>Cobrança Pix do PDV que pagou esta venda (chave "pdv-pix-qr"); null nas demais.
+    /// Venda de balcão normal (Origem null) — o txid só liga a venda ao Pix e impede venda em dobro.</summary>
+    public string? PixTxId { get; set; }
+
     /// <summary>Id da ProductReservation de origem, quando Origem == "Reserva". Num carrinho
     /// homologado de uma vez, é o primeiro item — a venda inteira é identificada pelo grupo.</summary>
     public Guid? ReservationId { get; set; }
