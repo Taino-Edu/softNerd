@@ -1,5 +1,13 @@
 # Changelog — Santuário Nerd
 
+## [v1.105.6] — 2026-12-02
+
+### PDV e comanda: aviso fora do botão de voltar e fotos maiores dos produtos
+Dois ajustes pedidos depois do uso no balcão em 02/12.
+- **Aviso no meio, em cima:** o "Produto adicionado!" e os avisos do painel apareciam no canto de cima à direita, bem em cima do "Voltar às comandas" e do "Voltar ao PDV". O caixa tinha que esperar o aviso sumir para clicar. Agora aparecem no meio, em cima. Embaixo não dá, porque no celular os botões de "Ir para fechamento" e "Cobrar" ficam presos no pé da tela.
+- **Fotos em pé:** na lista de produtos do PDV e da comanda, a foto tinha altura fixa e virava uma faixa larga e baixa no computador e no tablet, com a carta pequena no meio. Agora a foto é em pé, no formato da carta, e ocupa a largura do cartão.
+- **Colunas mais estreitas** para compensar: no computador (1366×768) cabem 4 produtos por fileira, e no tablet em pé, 2.
+
 ## [v1.105.5] — 2026-12-01
 
 ### PDV: "Já pagou por outro Pix" volta a finalizar a venda sem QR

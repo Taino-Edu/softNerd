@@ -220,12 +220,13 @@ export function CatalogoPdv({
         // Rolagem própria só do tablet pra cima. No celular a página rola sozinha (uma rolagem só) e o
         // total com o botão de avançar fica preso no pé da tela (RODAPE_PDV). No computador a lista desce
         // até o rodapé (17,5rem = cabeçalho, busca e rodapé); com 58dvh sobrava espaço vazio embaixo.
-        <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,9rem),1fr))] content-start items-stretch gap-2 md:max-h-[58dvh] lg:max-h-[max(20rem,calc(100dvh-17.5rem))] md:overflow-y-auto md:pr-1 sm:grid-cols-[repeat(auto-fill,minmax(min(100%,13rem),1fr))] sm:gap-3">
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,9rem),1fr))] content-start items-stretch gap-2 md:max-h-[58dvh] lg:max-h-[max(20rem,calc(100dvh-17.5rem))] md:overflow-y-auto md:pr-1 sm:grid-cols-[repeat(auto-fill,minmax(min(100%,9.5rem),1fr))] sm:gap-3">
           {produtos.map(produto => (
             <li key={produto.id} className="flex min-w-0 flex-col gap-2 rounded-xl border bg-[var(--bg-card)] p-2 sm:p-3">
-              {/* Foto com altura fixa (a imagem inteira cabe, sem corte): com a foto quadrada o card tinha
-                  343px e no computador (1366×768) mal cabia uma fileira; agora cabem duas (teste no localhost, 24/11). */}
-              <FotoProdutoPdv produto={produto} className="h-24 w-full" />
+              {/* Foto em pé (4:5, o formato da carta), inteira e sem corte. Com altura fixa de 96px ela virava
+                  uma faixa larga e a carta ficava pequena no meio (pedido de 02/12). As colunas ficaram mais
+                  estreitas (9,5rem) pra compensar a altura e caber mais cartas por fileira. */}
+              <FotoProdutoPdv produto={produto} className="aspect-[4/5] w-full" />
               <div className="flex flex-wrap items-center gap-x-2 text-xs text-[var(--text-muted)]">
                 <span>{produto.stockQuantity ? `${produto.stockQuantity} un. em estoque` : 'Sem estoque'}</span>
                 {produto.isPreVenda ? <span className="txt-alerta font-bold">Pré-venda</span>

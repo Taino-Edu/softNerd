@@ -29,8 +29,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       <div className="flex min-h-screen bg-surface-900 painel-novo">
         <Sidebar />
         <main className="flex-1 overflow-auto pt-14 md:pt-0 admin-main">
+          {/* Centro de cima: no canto direito o aviso cobria o "Voltar"/"Ver comanda" do PDV e da
+              comanda, e o caixa tinha que esperar ele sumir (pedido de 02/12). Embaixo não dá: no
+              celular o rodapé do PDV (Cobrar/Próximo) fica preso no pé da tela. */}
           <Toaster
-            position="top-right"
+            position="top-center"
             toastOptions={{
               style: { background: '#1A1A1F', color: '#fff', border: '1px solid #2D2D36', fontSize: '14px', borderRadius: '12px' },
               success: { iconTheme: { primary: '#00F0A8', secondary: '#000' } },
