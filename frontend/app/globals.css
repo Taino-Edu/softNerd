@@ -99,7 +99,9 @@
     from { opacity: 0; transform: translateY(10px); }
     to   { opacity: 1; transform: translateY(0); }
   }
-  .animate-slide-up { animation: slideUp 0.25s ease-out forwards; }
+  /* backwards, não forwards: com o transform preso no fim da animação, o que é `fixed` lá dentro (o "+"
+     do Frente de Caixa no celular) passava a se posicionar pela página e não pela tela */
+  .animate-slide-up { animation: slideUp 0.25s ease-out backwards; }
 
   /* Flash de novo item no dashboard */
   @keyframes flash-new {
@@ -386,4 +388,33 @@ html.light .painel-novo .btn-primary :is(span, svg) {
 @media (prefers-reduced-motion: reduce) {
   .pokemon-pula, .pokemon-coracao { animation: none; }
   .pokemon-coracao { display: none; }
+}
+
+/* ── Menu lateral do painel com rolagem própria (v1.88.0) ──
+   O menu fica preso na altura da tela e rola sozinho; a barra é fina e clara sobre o azul.
+   O menu é azul nos dois temas, então não precisa de versão html.light. */
+.menu-rolagem { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.35) transparent; overscroll-behavior: contain; }
+.menu-rolagem::-webkit-scrollbar { width: 6px; }
+.menu-rolagem::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.35); border-radius: 9999px; }
+.menu-rolagem::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.55); }
+/* Fileira de abas que rola de lado (Mercado de Cartas): rola no dedo, sem a barrinha */
+.abas-rolagem { scrollbar-width: none; }
+.abas-rolagem::-webkit-scrollbar { display: none; }
+/* Gaveta/modal/fundo escuro (position: fixed) dentro de um pai com space-y-*: o Tailwind 3 dá margin-top a TODO
+   irmão, inclusive ao fixed — a gaveta "Detalhes do Produto" do Estoque descia 24px e o fim dela ficava fora da tela
+   (a Fila de espera cortada, 23/11). Elemento fixed não ocupa lugar na pilha, então nunca leva essa margem. */
+[class*="space-y-"] > .fixed { margin-top: 0 !important; }
+/* Pesquisa do menu (v1.89.0): texto claro sobre o azul nos dois temas (vence o placeholder cinza do html.light) */
+.menu-busca::placeholder { color: rgba(255,255,255,0.6) !important; }
+
+/* Selo "Alarme sem som" no celular: faixa de 36px logo abaixo da barra do painel (AvisoAlarme). */
+@media (max-width: 767px) {
+  body.com-aviso-alarme .admin-main { padding-top: calc(3.5rem + 2.25rem); }
+  /* A lista do sininho (barra do celular) abre logo abaixo da faixa, senão a faixa cobria o
+     cabeçalho dela e o "Marcar todos como lidos" */
+  body.com-aviso-alarme .avisos-lista-celular { top: calc(3.5rem + 2.25rem + 0.25rem); }
+  /* Folga no fim de toda tela do painel (v1.90.2): o assistente flutua a 64px do pé com 56px de altura
+     (AiChatWidget). Sem a folga, as últimas linhas — ex.: "Voltar pro torneio" e remover jogador na
+     Central da Liguinha — ficavam presas embaixo dele, sem como rolar mais. */
+  .admin-main { padding-bottom: calc(64px + 56px + 1rem); }
 }

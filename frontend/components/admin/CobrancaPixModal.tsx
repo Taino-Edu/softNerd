@@ -9,14 +9,22 @@ import { brl as fmt } from '@/lib/format'
 interface CobrancaPixModalProps {
   clienteNome: string
   gerar: () => Promise<{ data: PixCobrancaDto }>
-  verificar: (txid: string) => Promise<{ data: { status: string } }>
+  /** `erro` = o Pix caiu mas algo deu errado depois (ex.: a venda do PDV não entrou) — para de conferir e mostra. */
+  verificar: (txid: string) => Promise<{ data: { status: string; erro?: string | null } }>
   onClose: () => void
   onSuccess: () => void
+  /** Texto do rodapé no lugar do padrão (que fala da comanda no celular do cliente). */
+  dica?: string
+  /** Plano B quando não deu pra gerar ou pra concluir (ex.: PDV registra a venda sem QR). */
+  alternativa?: { rotulo: string; acao: () => void }
+  /** Com o QR na tela: o cliente pagou de outro jeito (ex.: PDV, Pix na chave da loja) — o chamador
+   *  cancela a cobrança e finaliza sem esperar o QR. */
+  pagoPorFora?: { rotulo: string; acao: () => void }
 }
 
-/// Modal genérico de cobrança Pix — usado tanto pra Crediário quanto pra Comanda.
+/// Modal genérico de cobrança Pix — Crediário, Comanda e PDV.
 /// O chamador só precisa passar as funções de API certas pra origem (gerar/verificar).
-export function CobrancaPixModal({ clienteNome, gerar, verificar, onClose, onSuccess }: CobrancaPixModalProps) {
+export function CobrancaPixModal({ clienteNome, gerar, verificar, onClose, onSuccess, dica, alternativa, pagoPorFora }: CobrancaPixModalProps) {
   const [gerando, setGerando]         = useState(true)
   const [pix, setPix]                 = useState<PixCobrancaDto | null>(null)
   const [verificando, setVerificando] = useState(false)
@@ -56,7 +64,9 @@ export function CobrancaPixModal({ clienteNome, gerar, verificar, onClose, onSuc
     if (!silencioso) setVerificando(true)
     try {
       const { data } = await verificar(pix.txId)
-      if (data.status === 'CONCLUIDA') {
+      if (data.erro) {
+        setErro(data.erro)
+      } else if (data.status === 'CONCLUIDA') {
         toast.success('Pagamento confirmado!')
         onSuccess()
         onClose()
@@ -76,11 +86,11 @@ export function CobrancaPixModal({ clienteNome, gerar, verificar, onClose, onSuc
   // Verificação automática enquanto o modal está aberto — o admin não precisa
   // ficar clicando: quando o Pix cai, confirma e fecha sozinho.
   useEffect(() => {
-    if (!pix) return
+    if (!pix || erro) return
     const id = setInterval(() => verificarPagamento(true), 5000)
     return () => clearInterval(id)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pix])
+  }, [pix, erro])
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
@@ -107,6 +117,11 @@ export function CobrancaPixModal({ clienteNome, gerar, verificar, onClose, onSuc
             <div className="flex flex-col items-center justify-center py-6 gap-2 text-center">
               <AlertTriangle className="w-8 h-8 text-red-400" />
               <p className="text-sm text-red-400">{erro}</p>
+              {alternativa && (
+                <button type="button" onClick={alternativa.acao} className="btn-primary mt-2 justify-center text-sm">
+                  {alternativa.rotulo}
+                </button>
+              )}
             </div>
           ) : pix ? (
             <>
@@ -145,11 +160,17 @@ export function CobrancaPixModal({ clienteNome, gerar, verificar, onClose, onSuc
               </div>
 
               <p className="text-xs text-gray-500 text-center">
-                {pix.imagemQrCode
+                {dica ?? (pix.imagemQrCode
                   ? 'O cliente pode escanear o QR Code, colar o código no app do banco — ou pagar direto pela comanda no celular dele.'
-                  : 'O cliente pode colar o código no app do banco — ou pagar direto pela comanda no celular dele.'}
+                  : 'O cliente pode colar o código no app do banco — ou pagar direto pela comanda no celular dele.')}
                 {' '}A confirmação é automática enquanto esta janela estiver aberta.
               </p>
+
+              {pagoPorFora && (
+                <button type="button" onClick={pagoPorFora.acao} className="btn-secondary w-full justify-center text-sm">
+                  {pagoPorFora.rotulo}
+                </button>
+              )}
             </>
           ) : null}
         </div>
@@ -161,7 +182,7 @@ export function CobrancaPixModal({ clienteNome, gerar, verificar, onClose, onSuc
           <button
             type="button"
             onClick={() => verificarPagamento()}
-            disabled={!pix || verificando}
+            disabled={!pix || verificando || !!erro}
             className="btn-success flex-1 justify-center"
           >
             {verificando

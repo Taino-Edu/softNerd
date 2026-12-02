@@ -25,13 +25,15 @@ public class VendaAvulsaService : IVendaAvulsaService
     private readonly ILogger<VendaAvulsaService>    _logger;
     private readonly IServiceScopeFactory           _scopeFactory;
     private readonly IHubContext<ComandaHub>        _hub;
+    private readonly IEmailService?                 _email;
 
     private const string CollectionName = "vendas_avulsas";
 
     public VendaAvulsaService(
         AppDbContext db, IMongoDatabase mongo, ILogger<VendaAvulsaService> logger,
-        IServiceScopeFactory scopeFactory, IHubContext<ComandaHub> hub)
+        IServiceScopeFactory scopeFactory, IHubContext<ComandaHub> hub, IEmailService? email = null)
     {
+        _email        = email;
         _db           = db;
         _collection   = mongo.GetCollection<VendaAvulsa>(CollectionName);
         _logger       = logger;
@@ -60,7 +62,63 @@ public class VendaAvulsaService : IVendaAvulsaService
         return total;
     }
 
+    /// <summary>Valores da venda que o PDV ia registrar, sem gravar nada — o QR do Pix sai com o
+    /// MESMO cálculo que a venda usa quando o Pix cai (preço, promoção, grade, desconto, divisão).</summary>
+    public async Task<VendaAvulsaTotais> CalcularAsync(VendaAvulsaRequest request)
+    {
+        var (products, variants) = await ValidarAsync(request);
+        var total = request.Items.Sum(i =>
+        {
+            var product = products.First(p => p.Id == i.ProductId);
+            var variant = product.HasVariants ? variants.First(v => v.Id == i.VariantId) : null;
+            return PrecoDoItem(product, variant) * i.Quantity;
+        });
+        return CalcularTotais(total, request);
+    }
+
+    /// <summary>Preço de balcão: promoção, se tiver; a variante com preço próprio vale por cima.</summary>
+    private static int PrecoDoItem(Product product, ProductVariant? variant)
+    {
+        var preco = product.IsOnPromo ? product.DiscountPriceInCents!.Value : product.PriceInCents;
+        return variant?.PriceInCents ?? preco;
+    }
+
+    /// <summary>Desconto e divisão do pagamento — mesma conta pra venda e pro QR do Pix.</summary>
+    private static VendaAvulsaTotais CalcularTotais(int total, VendaAvulsaRequest request)
+    {
+        // Desconto em R$ sobrepõe percentual quando informado — mesmo padrão do EditarPagamentoAsync.
+        var discountInCents = request.DiscountInCents.HasValue
+            ? Math.Min(request.DiscountInCents.Value, total)
+            : (int)Math.Round(total * request.DiscountPercent / 100.0);
+        var discountPercentStored = request.DiscountInCents.HasValue ? 0 : request.DiscountPercent;
+        var finalTotal = total - discountInCents;
+
+        // ── Validação do segundo método de pagamento ──────────────────────────
+        var secondPm  = string.IsNullOrWhiteSpace(request.SecondPaymentMethod) ? null : request.SecondPaymentMethod;
+        var secondAmt = secondPm != null ? request.SecondPaymentAmountInCents : 0;
+
+        if (secondPm != null)
+        {
+            if (secondAmt <= 0 || secondAmt >= finalTotal)
+                throw new InvalidOperationException("Valor do segundo pagamento deve ser positivo e menor que o total.");
+            if (secondPm == request.PaymentMethod)
+                throw new InvalidOperationException("O segundo método de pagamento não pode ser igual ao principal.");
+            if (PaymentMethod.UsaSaldoDoCliente(secondPm) && !request.UserId.HasValue)
+                throw new InvalidOperationException("Cashback e Pontos como segundo pagamento exigem um cliente cadastrado selecionado.");
+        }
+
+        // Valor cobrado pelo método principal (total menos a parcela do segundo método)
+        return new VendaAvulsaTotais(total, discountInCents, discountPercentStored, finalTotal,
+            request.PaymentMethod, finalTotal - secondAmt, secondPm, secondAmt);
+    }
+
     public async Task<VendaAvulsaDto> RegisterAsync(VendaAvulsaRequest request, Guid adminId, string adminName)
+    {
+        var (products, variants) = await ValidarAsync(request);
+        return await GravarAsync(request, adminId, adminName, products, variants);
+    }
+
+    private async Task<(List<Product> Products, List<ProductVariant> Variants)> ValidarAsync(VendaAvulsaRequest request)
     {
         // Validação aqui (e não só no controller do PDV): a homologação de reserva chama
         // este método direto e chegou a gravar "Débito"/"Crédito", que nenhum relatório
@@ -117,44 +175,28 @@ public class VendaAvulsaService : IVendaAvulsaService
             }
         }
 
-        // ── 2. Decrementar estoque no PostgreSQL (única transação relacional) ────
+        return (products, variants);
+    }
+
+    private async Task<VendaAvulsaDto> GravarAsync(
+        VendaAvulsaRequest request, Guid adminId, string adminName, List<Product> products, List<ProductVariant> variants)
+    {
+        // ── 2. Itens e valores (sem gravar nada) ─────────────────────────────────
         var vendaItems = new List<VendaAvulsaItem>();
         var total      = 0;
 
         foreach (var reqItem in request.Items)
         {
             var product = products.First(p => p.Id == reqItem.ProductId);
-            var effectivePrice = product.IsOnPromo ? product.DiscountPriceInCents!.Value : product.PriceInCents;
+            var effectivePrice = PrecoDoItem(product, null);
             string? variantLabel = null;
 
             if (product.HasVariants && reqItem.VariantId.HasValue)
             {
                 var variant = variants.First(v => v.Id == reqItem.VariantId);
                 // Preço específico da variante sobrepõe o produto pai
-                if (variant.PriceInCents.HasValue) effectivePrice = variant.PriceInCents.Value;
+                effectivePrice = PrecoDoItem(product, variant);
                 variantLabel = variant.Label;
-
-                if (!request.SkipStockDecrement)
-                {
-                    var updated = await _db.ProductVariants
-                        .Where(v => v.Id == variant.Id && v.StockQuantity >= reqItem.Quantity)
-                        .ExecuteUpdateAsync(s => s.SetProperty(v => v.StockQuantity, v => v.StockQuantity - reqItem.Quantity));
-                    if (updated == 0)
-                        throw new InvalidOperationException($"Estoque insuficiente para '{product.Name} — {variant.Label}' (venda simultânea detectada).");
-                }
-            }
-            else
-            {
-                if (!request.SkipStockDecrement)
-                {
-                    // Decremento atômico via ExecuteUpdateAsync — evita race condition em vendas simultâneas
-                    var updated = await _db.Products
-                        .Where(p => p.Id == product.Id && p.StockQuantity >= reqItem.Quantity)
-                        .ExecuteUpdateAsync(s => s.SetProperty(
-                            p => p.StockQuantity, p => p.StockQuantity - reqItem.Quantity));
-                    if (updated == 0)
-                        throw new InvalidOperationException($"Estoque insuficiente para '{product.Name}' (venda simultânea detectada).");
-                }
             }
 
             // Pedido do site: vale o preço congelado na hora do pedido (o que o cliente viu e pagou)
@@ -178,29 +220,58 @@ public class VendaAvulsaService : IVendaAvulsaService
             });
         }
 
-        // Desconto em R$ sobrepõe percentual quando informado — mesmo padrão do EditarPagamentoAsync.
-        var discountInCents = request.DiscountInCents.HasValue
-            ? Math.Min(request.DiscountInCents.Value, total)
-            : (int)Math.Round(total * request.DiscountPercent / 100.0);
-        var discountPercentStored = request.DiscountInCents.HasValue ? 0 : request.DiscountPercent;
-        var finalTotal = total - discountInCents;
+        // Desconto e divisão validados ANTES de mexer no estoque: antes o segundo pagamento inválido
+        // estourava depois do decremento e o estoque ficava baixado sem venda.
+        var totais                = CalcularTotais(total, request);
+        var discountInCents       = totais.DescontoEmCentavos;
+        var discountPercentStored = totais.DescontoPercentualGravado;
+        var finalTotal            = totais.TotalEmCentavos;
+        var secondPm              = totais.SegundaForma;
+        var secondAmt             = totais.SegundoValorEmCentavos;
+        var primaryAmt            = totais.PrimeiroValorEmCentavos;
 
-        // ── Validação do segundo método de pagamento ──────────────────────────
-        var secondPm  = string.IsNullOrWhiteSpace(request.SecondPaymentMethod) ? null : request.SecondPaymentMethod;
-        var secondAmt = secondPm != null ? request.SecondPaymentAmountInCents : 0;
-
-        if (secondPm != null)
+        // ── 2b. Decrementar estoque no PostgreSQL ────────────────────────────────
+        // Cada baixa é um UPDATE já gravado; se uma falhar ou a venda não entrar no Mongo, as
+        // anteriores voltam (senão a nova tentativa — a tela do Pix tenta de novo — baixaria duas vezes).
+        var baixados = new List<VendaAvulsaItemRequest>();
+        if (!request.SkipStockDecrement)
         {
-            if (secondAmt <= 0 || secondAmt >= finalTotal)
-                throw new InvalidOperationException("Valor do segundo pagamento deve ser positivo e menor que o total.");
-            if (secondPm == request.PaymentMethod)
-                throw new InvalidOperationException("O segundo método de pagamento não pode ser igual ao principal.");
-            if (PaymentMethod.UsaSaldoDoCliente(secondPm) && !request.UserId.HasValue)
-                throw new InvalidOperationException("Cashback e Pontos como segundo pagamento exigem um cliente cadastrado selecionado.");
+            try
+            {
+                foreach (var reqItem in request.Items)
+                {
+                    var product = products.First(p => p.Id == reqItem.ProductId);
+                    int updated;
+                    if (product.HasVariants && reqItem.VariantId.HasValue)
+                    {
+                        updated = await _db.ProductVariants
+                            .Where(v => v.Id == reqItem.VariantId && v.StockQuantity >= reqItem.Quantity)
+                            .ExecuteUpdateAsync(s => s.SetProperty(v => v.StockQuantity, v => v.StockQuantity - reqItem.Quantity));
+                        if (updated == 0)
+                        {
+                            var label = variants.First(v => v.Id == reqItem.VariantId).Label;
+                            throw new InvalidOperationException($"Estoque insuficiente para '{product.Name} — {label}' (venda simultânea detectada).");
+                        }
+                    }
+                    else
+                    {
+                        // Decremento atômico via ExecuteUpdateAsync — evita race condition em vendas simultâneas
+                        updated = await _db.Products
+                            .Where(p => p.Id == product.Id && p.StockQuantity >= reqItem.Quantity)
+                            .ExecuteUpdateAsync(s => s.SetProperty(
+                                p => p.StockQuantity, p => p.StockQuantity - reqItem.Quantity));
+                        if (updated == 0)
+                            throw new InvalidOperationException($"Estoque insuficiente para '{product.Name}' (venda simultânea detectada).");
+                    }
+                    baixados.Add(reqItem);
+                }
+            }
+            catch
+            {
+                await DevolverEstoqueAsync(baixados, products);
+                throw;
+            }
         }
-
-        // Valor cobrado pelo método principal (total menos a parcela do segundo método)
-        var primaryAmt = finalTotal - secondAmt;
 
         // ── 3. Persistir evento de caixa no MongoDB ──────────────────────────────
         // Resolve nome do cliente: prioriza nome explícito, depois busca no banco pelo userId
@@ -227,12 +298,21 @@ public class VendaAvulsaService : IVendaAvulsaService
             SoldByAdminId              = adminId,
             SoldByAdminName            = adminName,
             Origem                     = request.Origem,
+            PixTxId                    = request.PixTxId,
             ReservationId              = request.ReservationId,
             ReservationGroupId         = request.ReservationGroupId,
             ProductIsPreVenda          = request.ProductIsPreVenda,
         };
 
-        await _collection.InsertOneAsync(venda);
+        try
+        {
+            await _collection.InsertOneAsync(venda);
+        }
+        catch
+        {
+            await DevolverEstoqueAsync(baixados, products);
+            throw;
+        }
 
         var paymentSummary = secondPm != null
             ? $"{request.PaymentMethod} + {secondPm} ({Common.Dinheiro.Brl(secondAmt / 100m)})"
@@ -466,6 +546,10 @@ public class VendaAvulsaService : IVendaAvulsaService
                 Builders<VendaAvulsa>.Update.Set(v => v.CrediarioId, crediarioIdVinculado));
         }
 
+        // Chave "comprovante-compra": venda no nome de cliente cadastrado (PDV ou pedido do site) → comprovante por e-mail
+        await Comprovantes.ComprovanteDeCompra.PrepararEEnviarAsync(_email, _logger,
+            () => Comprovantes.ComprovanteDeCompra.DaVendaAsync(_db, venda));
+
         var dto = MapToDto(venda);
         return dto;
     }
@@ -482,6 +566,37 @@ public class VendaAvulsaService : IVendaAvulsaService
     /// ela gerou e tira o valor do faturamento. A venda não é apagada — fica marcada com
     /// motivo e autor, e continua aparecendo no extrato como estornada.
     /// </summary>
+    /// <summary>Desfaz as baixas de estoque de uma venda que não chegou a ser gravada.</summary>
+    private async Task DevolverEstoqueAsync(List<VendaAvulsaItemRequest> baixados, List<Product> products)
+    {
+        foreach (var item in baixados)
+        {
+            try
+            {
+                var product = products.First(p => p.Id == item.ProductId);
+                if (product.HasVariants && item.VariantId.HasValue)
+                    await _db.ProductVariants.Where(v => v.Id == item.VariantId)
+                        .ExecuteUpdateAsync(s => s.SetProperty(v => v.StockQuantity, v => v.StockQuantity + item.Quantity));
+                else
+                    await _db.Products.Where(p => p.Id == item.ProductId)
+                        .ExecuteUpdateAsync(s => s.SetProperty(p => p.StockQuantity, p => p.StockQuantity + item.Quantity));
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Venda não gravada e o estoque de {ProductId} (+{Qtd}) não voltou — conferir à mão.",
+                    item.ProductId, item.Quantity);
+            }
+        }
+    }
+
+    public async Task<VendaAvulsaDto?> BuscarVendaDoPixAsync(string txId)
+    {
+        // Estornada depois também conta: a venda do Pix existiu, não pode nascer outra.
+        var venda = await _collection.Find(Builders<VendaAvulsa>.Filter.Eq(v => v.PixTxId, txId))
+            .FirstOrDefaultAsync();
+        return venda is null ? null : MapToDto(venda);
+    }
+
     public async Task<VendaAvulsaDto?> BuscarVendaDoPedidoAsync(Guid reservationGroupId, Guid reservationId, DateTime desde)
     {
         // Exata: mesmo grupo, mesmo item de origem e Pix — uma venda de balcão (Homologar) de outro
@@ -707,23 +822,68 @@ public class VendaAvulsaService : IVendaAvulsaService
                 v.PaymentMethod,
                 v.SecondPaymentMethod,
                 v.SecondPaymentAmountInCents,
+                v.Origem,
+                v.ProductIsPreVenda,
             })
             .ToListAsync();
 
+        return AgregarPorCliente(
+            vendas.Select(v => new LinhaVendaCliente(
+                v.UserId!.Value, v.SoldAt, v.TotalInCents,
+                v.PaymentMethod, v.SecondPaymentMethod, v.SecondPaymentAmountInCents,
+                v.Origem, v.ProductIsPreVenda)),
+            temFiltroForma ? formaPagamento : null);
+    }
+
+    /// <summary>O que a agregação por cliente precisa de cada venda (projeção do Mongo).</summary>
+    internal sealed record LinhaVendaCliente(
+        Guid UserId, DateTime SoldAt, int TotalInCents,
+        string? PaymentMethod, string? SecondPaymentMethod, int SecondPaymentAmountInCents,
+        string? Origem, bool ProductIsPreVenda);
+
+    /// <summary>
+    /// Soma as vendas de cada cliente e separa por origem — balcão (PDV), pedido do site
+    /// e pré-venda —, com a mesma regra do Financeiro (<c>Origem == "Reserva"</c> é site;
+    /// dentro dele, <c>ProductIsPreVenda</c> separa a pré-venda). Sem isso o relatório de
+    /// clientes não dava pra conferir de onde vinha o gasto de cada um.
+    /// </summary>
+    internal static IReadOnlyList<VendaAvulsaClienteAgregadoDto> AgregarPorCliente(
+        IEnumerable<LinhaVendaCliente> vendas, string? formaPagamento)
+    {
+        long Valor(LinhaVendaCliente v) => ValorNaForma(
+            v.PaymentMethod, v.SecondPaymentMethod, v.TotalInCents, v.SecondPaymentAmountInCents, formaPagamento);
+        long Soma(IEnumerable<LinhaVendaCliente> g, string origem) =>
+            g.Where(v => OrigemDaVenda(v.Origem, v.ProductIsPreVenda) == origem).Sum(Valor);
+
         return vendas
-            .GroupBy(v => v.UserId!.Value)
+            .GroupBy(v => v.UserId)
             .Select(g => new VendaAvulsaClienteAgregadoDto
             {
-                UserId       = g.Key,
-                Compras      = g.Count(),
-                GastoCents   = g.Sum(v => ValorNaForma(
-                    v.PaymentMethod, v.SecondPaymentMethod,
-                    v.TotalInCents, v.SecondPaymentAmountInCents,
-                    temFiltroForma ? formaPagamento : null)),
-                UltimaCompra = g.Max(v => v.SoldAt),
+                UserId        = g.Key,
+                Compras       = g.Count(),
+                GastoCents    = g.Sum(Valor),
+                BalcaoCents   = Soma(g, OrigemBalcao),
+                SiteCents     = Soma(g, OrigemSite),
+                PreVendaCents = Soma(g, OrigemPreVenda),
+                UltimaCompra  = g.Max(v => v.SoldAt),
             })
             .ToList();
     }
+
+    public const string OrigemBalcao   = "Balcao";
+    public const string OrigemSite     = "Site";
+    public const string OrigemPreVenda = "PreVenda";
+
+    /// <summary>
+    /// De onde veio a venda avulsa: balcão (PDV), pedido do site ou pré-venda. Mesma regra do
+    /// Financeiro e do kanban de Pedidos: <c>Origem == "Reserva"</c> é pedido do site e, dentro
+    /// dele, <c>ProductIsPreVenda</c> separa a pré-venda. Um lugar só, pra relatório de clientes,
+    /// ficha do cliente e "Minhas compras" não discordarem.
+    /// </summary>
+    public static string OrigemDaVenda(string? origem, bool productIsPreVenda) =>
+        origem != "Reserva" ? OrigemBalcao
+        : productIsPreVenda ? OrigemPreVenda
+                            : OrigemSite;
 
     /// <summary>
     /// Quanto de uma venda foi pago na forma filtrada. Sem filtro, é o total.
@@ -860,6 +1020,7 @@ public class VendaAvulsaService : IVendaAvulsaService
         MotivoCancelamento         = v.MotivoCancelamento,
         Items                      = v.Items.Select(i => new VendaAvulsaItemDto
         {
+            ProductId        = i.ProductId,
             ProductName      = i.ProductName,
             ProductCategory  = i.ProductCategory,
             Quantity         = i.Quantity,

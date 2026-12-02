@@ -343,7 +343,9 @@ export default function RelatoriosPage() {
   const handleClientesPDF = useCallback(async () => {
     setPdfLoading('clientes')
     try {
-      const { data } = await analyticsApi.clientes()
+      // incluirPdv: sem ele o gasto era só de comanda — compra no balcão, pedido do site
+      // e pré-venda ficavam de fora (mas entravam na "última visita", e a conta não batia)
+      const { data } = await analyticsApi.clientes({ incluirPdv: true })
       await gerarRelatorioClientes(data)
     } catch { toast.error('Erro ao gerar PDF de clientes') }
     finally { setPdfLoading(null) }
@@ -527,7 +529,7 @@ export default function RelatoriosPage() {
                 </div>
 
                 {/* Controle + botão */}
-                <div className="flex items-center justify-between gap-2 pt-1 border-t border-surface-500">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-surface-500">
                   <div>{r.control ?? <span />}</div>
                   <button
                     onClick={r.onGenerate}

@@ -45,10 +45,20 @@ public class PixCobranca
     [ForeignKey(nameof(ComandaId))]
     public Comanda? Comanda { get; set; }
 
-    /// <summary>Preenchido quando Origem = VendaAvulsa (id do documento MongoDB — sem FK relacional).</summary>
+    /// <summary>
+    /// Preenchido quando Origem = VendaAvulsa (id do documento MongoDB — sem FK relacional).
+    /// Pix do PDV: fica null até o Pix cair; "registrando:&lt;txid&gt;" enquanto a venda é gravada.
+    /// </summary>
     [MaxLength(50)]
     [Column("venda_avulsa_id")]
     public string? VendaAvulsaId { get; set; }
+
+    /// <summary>
+    /// Pix do PDV (chave "pdv-pix-qr"): a venda que o caixa montou, em JSON, gravada junto com o QR.
+    /// A venda só é registrada quando o Pix cai — pela tela ou pelo robô, se a tela fechou antes.
+    /// </summary>
+    [Column("venda_avulsa_pedido", TypeName = "text")]
+    public string? VendaAvulsaPedidoJson { get; set; }
 
     /// <summary>Preenchido quando Origem = Campeonato (taxa de inscrição do participante).</summary>
     [Column("championship_participant_id")]
@@ -83,6 +93,16 @@ public class PixCobranca
 
     [Column("valor_em_centavos")]
     public int ValorEmCentavos { get; set; }
+
+    /// <summary>
+    /// Desconto já tirado do valor do QR. Null em cobranças antigas = sem desconto.
+    /// Origem = Comanda: o dado no fechamento; a baixa fecha a comanda com ESTE desconto (o autorizado),
+    /// nunca com a diferença calculada na hora do pagamento.
+    /// Origem = Reserva: o desconto do Pix da loja (chave pix-pedido-com-desconto); a venda registrada
+    /// quando o Pix cai sai com ele, e o Vigia soma ele antes de comparar o Pix com o pedido.
+    /// </summary>
+    [Column("desconto_em_centavos")]
+    public int? DescontoEmCentavos { get; set; }
 
     /// <summary>ATIVA | CONCLUIDA | REMOVIDA_PELO_USUARIO_RECEBEDOR | REMOVIDA_PELO_PSP</summary>
     [Required, MaxLength(40)]

@@ -26,6 +26,7 @@ public static class InicializacaoBanco
         "ALTER TABLE championships ADD COLUMN minutos_para_pagar INTEGER NOT NULL DEFAULT 30;",
         "ALTER TABLE crediarios ADD COLUMN pagamento_token TEXT NULL;",
         "ALTER TABLE pix_cobrancas ADD COLUMN crediario_ids_json TEXT NULL;",
+        "ALTER TABLE pix_cobrancas ADD COLUMN venda_avulsa_pedido TEXT NULL;",
         "ALTER TABLE championship_participants ADD COLUMN inscricao_expira_em TEXT NULL;",
         "ALTER TABLE championships ADD COLUMN formato TEXT NOT NULL DEFAULT 'Livre';",
         "ALTER TABLE championships ADD COLUMN codigo_entrada TEXT NULL;",
@@ -55,6 +56,28 @@ public static class InicializacaoBanco
         "ALTER TABLE users ADD COLUMN pokemon_favorito TEXT NULL;",
         "ALTER TABLE torneio_rodadas ADD COLUMN comecada_em TEXT NULL;",
         "ALTER TABLE users ADD COLUMN pokemon_favorito_shiny INTEGER NOT NULL DEFAULT 0;",
+        // Cartas avulsas como produto (v1.91.0)
+        "ALTER TABLE products ADD COLUMN carta_avulsa INTEGER NOT NULL DEFAULT 0;",
+        "ALTER TABLE products ADD COLUMN carta_jogo TEXT NULL;",
+        "ALTER TABLE products ADD COLUMN carta_condicao TEXT NULL;",
+        "ALTER TABLE products ADD COLUMN carta_colecao TEXT NULL;",
+        "ALTER TABLE products ADD COLUMN carta_idioma TEXT NULL;",
+        "ALTER TABLE products ADD COLUMN carta_numero TEXT NULL;",
+        "ALTER TABLE products ADD COLUMN carta_raridade TEXT NULL;",
+        // Preço de referência das cartas (v1.92.0)
+        "ALTER TABLE products ADD COLUMN carta_tcg_produto_id INTEGER NULL;",
+        "ALTER TABLE products ADD COLUMN carta_tcg_categoria INTEGER NULL;",
+        "ALTER TABLE products ADD COLUMN carta_tcg_grupo INTEGER NULL;",
+        "ALTER TABLE products ADD COLUMN carta_tcg_variante TEXT NULL;",
+        "ALTER TABLE products ADD COLUMN carta_ref_usd TEXT NULL;",
+        "ALTER TABLE products ADD COLUMN carta_ref_centavos INTEGER NULL;",
+        "ALTER TABLE products ADD COLUMN carta_ref_em TEXT NULL;",
+        "ALTER TABLE products ADD COLUMN carta_preco_automatico INTEGER NOT NULL DEFAULT 0;",
+        // Comanda pela conta: trava "só abre na loja" (v1.101.0)
+        "ALTER TABLE site_config ADD COLUMN trava_local_ligada INTEGER NOT NULL DEFAULT 0;",
+        "ALTER TABLE site_config ADD COLUMN loja_latitude REAL NULL;",
+        "ALTER TABLE site_config ADD COLUMN loja_longitude REAL NULL;",
+        "ALTER TABLE site_config ADD COLUMN trava_local_raio_metros INTEGER NOT NULL DEFAULT 300;",
     ];
 
     public static async Task ExecutarAsync(IServiceProvider services, bool useSqlite)

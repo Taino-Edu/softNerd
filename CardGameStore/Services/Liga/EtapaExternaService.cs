@@ -91,6 +91,7 @@ public class EtapaExternaService(AppDbContext db)
         var porNome = clientes.GroupBy(c => Normalizar(c.Name)).ToDictionary(g => g.Key, g => g.ToList());
         var porId = clientes.ToDictionary(c => c.Id);
 
+        var regra = await RegraDePontosLiga.CarregarAsync(db);
         var linhas = new List<EtapaExternaLinhaDto>();
         for (var i = 0; i < jogadores.Count; i++)
         {
@@ -108,7 +109,7 @@ public class EtapaExternaService(AppDbContext db)
             }
             linhas.Add(new EtapaExternaLinhaDto
             {
-                Posicao = i + 1, Nome = j.Nome, Deck = j.Deck, Pontos = LigaMensalService.PontosPorColocacao(i + 1),
+                Posicao = i + 1, Nome = j.Nome, Deck = j.Deck, Pontos = regra.Pontos(i + 1, diaInicio),
                 UserId = userId, ClienteNome = clienteNome, Situacao = situacao,
             });
         }

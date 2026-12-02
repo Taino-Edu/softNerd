@@ -1,7 +1,11 @@
 'use client'
 // Página do produto: barra com a marca e a Sacola, caminho Início › Produtos › Categoria, preço com
 // contraste, "Últimas N", garantias da loja e "Você também pode gostar".
-import { useEffect, useState } from 'react'
+import MenuLoja from '@/components/loja/MenuLoja'
+import AvatarCliente from '@/components/cliente/AvatarCliente'
+import { useEffect, useRef, useState } from 'react'
+import { useFuncionalidade } from '@/lib/useFuncionalidade'
+import { voarParaSacola } from '@/lib/voarParaSacola'
 import { useParams, useRouter } from 'next/navigation'
 import { productApi, authApi, userApi, siteConfigApi, categoryApi, Product, UserProfile, SiteConfigDto, ProductCategory } from '@/lib/api'
 import { saveAuth, isLoggedIn, getUserName } from '@/lib/auth'
@@ -9,11 +13,12 @@ import { useReservationCart } from '@/hooks/useReservationCart'
 import { calcPrecoVitrine, resolvePixPercent } from '@/lib/precoVitrine'
 import { setOptionalItem } from '@/lib/cookieConsent'
 import Link from 'next/link'
-import { ChevronRight, Package, ShoppingBag, MessageCircle, Sun, Moon, Share2, Tag, CheckCircle, LogIn, X, Loader2, Mail, KeyRound, User as UserIcon, BookmarkPlus, Minus, Plus, PackageCheck, Wallet, Store } from 'lucide-react'
+import { ChevronRight, Package, ShoppingBag, MessageCircle, Share2, Tag, CheckCircle, LogIn, X, Loader2, Mail, KeyRound, BookmarkPlus, Minus, Plus, PackageCheck, Wallet, Store, ZoomIn } from 'lucide-react'
 import { brl as fmt } from '@/lib/format'
 import { fotoLeve } from '@/lib/fotoLeve'
 import { mixHex } from '@/lib/colors'
-import CartaoProduto from '@/components/loja/CartaoProduto'
+import CartaoProduto, { rotuloCategoria } from '@/components/loja/CartaoProduto'
+import { resumoCarta, CONDICOES_DE_CARTA, IDIOMAS_DE_CARTA } from '@/lib/cartasAvulsas'
 
 const NAVY = '#0C3D5A'
 const BLUE = '#3EC2F2'
@@ -56,6 +61,18 @@ export default function ProductPage() {
   const [relacionados, setRelacionados] = useState<Product[]>([])
   const inCart = product ? cartItems.some(i => i.productId === product.id) : false
   const [qty, setQty] = useState(1)
+  // Catálogo (chave home-que-vende): foto maior no computador, clique amplia na tela toda e a foto
+  // voa até a Sacola ao adicionar — "pra Figure/Funko Pop tem que ver os detalhes" (Maikon, 16/11)
+  const vende = useFuncionalidade('home-que-vende') !== false
+  const cartasComoProduto = useFuncionalidade('cartas-como-produto') !== false
+  const fotoRef = useRef<HTMLImageElement>(null)
+  const [ampliada, setAmpliada] = useState(false)
+  useEffect(() => {
+    if (!ampliada) return
+    const fechar = (e: KeyboardEvent) => { if (e.key === 'Escape') setAmpliada(false) }
+    window.addEventListener('keydown', fechar)
+    return () => window.removeEventListener('keydown', fechar)
+  }, [ampliada])
 
   function handleAddToCart() {
     if (!product) return
@@ -67,6 +84,7 @@ export default function ProductPage() {
       productImageUrl: product.imageUrl ?? undefined,
       priceInCents: product.discountPriceInCents ?? product.priceInCents,
     })
+    if (vende) voarParaSacola(fotoRef.current)
     setQty(1)
   }
 
@@ -108,11 +126,24 @@ export default function ProductPage() {
     categoryApi.list().then(r => setCategorias(r.data)).catch(() => {})
   }, [id, router])
 
+  // Carta avulsa (v1.91.0): a página vira a da carta — caminho pelo Mercado, jogo/estado/coleção/idioma e
+  // "Você também pode gostar" com cartas do mesmo jogo (as cartas não estão na lista de Produtos)
+  const ehCarta = cartasComoProduto && product?.cartaAvulsa === true
+  const jogoDaCarta = ehCarta ? product?.cartaJogo ?? '' : null
+
   // "Você também pode gostar": até 4 da mesma categoria
   const produtoId = product?.id
   const categoria = product?.category
   useEffect(() => {
-    if (!produtoId || !categoria) return
+    if (!produtoId || jogoDaCarta === null) return
+    let vivo = true
+    productApi.cartas({ jogo: jogoDaCarta })
+      .then(rs => { if (vivo) setRelacionados(rs.data.filter(x => x.id !== produtoId).slice(0, 4)) })
+      .catch(() => {})
+    return () => { vivo = false }
+  }, [produtoId, jogoDaCarta])
+  useEffect(() => {
+    if (!produtoId || !categoria || ehCarta) return
     let vivo = true
     productApi.list(categoria)
       .then(rs => { if (vivo) setRelacionados(rs.data
@@ -121,7 +152,7 @@ export default function ProductPage() {
         .slice(0, 4)) })
       .catch(() => {})
     return () => { vivo = false }
-  }, [produtoId, categoria])
+  }, [produtoId, categoria, ehCarta])
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault()
@@ -201,74 +232,56 @@ export default function ProductPage() {
 
   const avatar = authed && (
     <Link href="/cliente" title="Minha conta">
-      {profile?.profileImageUrl ? (
-        <img src={profile.profileImageUrl} alt={userName}
-          className="w-8 h-8 rounded-full object-cover border-2 border-white/30 hover:border-white/70 transition-all" />
-      ) : (
-        <div className="w-8 h-8 rounded-full flex items-center justify-center border-2 border-white/30 hover:border-white/70 transition-all text-xs font-black"
-          style={{ backgroundColor: '#3EC2F2', color: '#0C3D5A' }}>
-          {userName.charAt(0).toUpperCase() || <UserIcon className="w-4 h-4" />}
-        </div>
-      )}
+      <AvatarCliente nome={userName} fotoUrl={profile?.profileImageUrl} pokemon={profile?.pokemonFavorito}
+        shiny={!!profile?.pokemonFavoritoShiny} tamanho={32} corFundo="#3EC2F2" corTexto="#0C3D5A"
+        className="border-2 border-white/30 hover:border-white/70 transition-all" />
     </Link>
   )
 
   return (
     <div className="min-h-screen" style={{ backgroundColor: C.bg }}>
 
-      {/* Nav */}
-      <nav className="sticky top-0 z-40 h-16 flex items-center border-b"
-        style={{ backgroundColor: mixHex(corTopo, '#000000', 0.32), borderColor: 'rgba(255,255,255,0.08)' }}>
-        <div className="w-full max-w-5xl mx-auto px-4 flex items-center gap-3">
-          <Link href="/" className="flex items-center gap-2.5 min-w-0 shrink hover:opacity-90">
-            {siteCfg?.logoUrl && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={fotoLeve(siteCfg.logoUrl, 160) ?? siteCfg.logoUrl} alt="" className="h-10 w-10 object-contain shrink-0" />
-            )}
-            <span className="font-black text-lg leading-none truncate" style={{ color: '#FFFFFF' }}>{siteCfg?.siteName ?? 'Santuário Nerd'}</span>
-          </Link>
-          <div className="ml-auto flex items-center gap-1 shrink-0">
-            <button onClick={() => { const n = !isDark; setIsDark(n); setOptionalItem('landing-theme', n ? 'dark' : 'light') }}
-              title={isDark ? 'Modo claro' : 'Modo escuro'}
-              className="p-2 rounded-lg hover:bg-white/10 transition-colors" style={{ color: '#fff' }}>
-              {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-            </button>
-            <button title="Compartilhar"
-              onClick={() => navigator.share?.({ title: product.name, url: window.location.href }).catch(() => navigator.clipboard?.writeText(window.location.href))}
-              className="p-2 rounded-lg hover:bg-white/10 transition-colors" style={{ color: '#fff' }}>
-              <Share2 className="w-4 h-4" />
-            </button>
-            <Link href="/cliente/reserva/carrinho" aria-label={`Sacola: ${cartCount} ${cartCount === 1 ? 'item' : 'itens'}`}
-              className="flex items-center gap-2 text-sm px-3 py-2 rounded-xl border transition-colors hover:bg-white/10 mr-1"
-              style={{ color: '#ffffff', borderColor: 'rgba(255,255,255,0.40)' }}>
-              <ShoppingBag className="w-4 h-4" />
-              <span className="hidden sm:inline">Sacola</span>
-              <span className="min-w-[1.25rem] h-5 px-1 rounded-full text-[11px] font-black flex items-center justify-center"
-                style={{ backgroundColor: '#FFE45E', color: '#3D2E00' }}>{cartCount}</span>
-            </Link>
-            {avatar}
-          </div>
-        </div>
-      </nav>
-      
+      {/* Menu do site, igual ao da página principal (components/loja/MenuLoja); a foto da conta
+          continua na barra. O compartilhar foi pra linha do caminho: na barra cortava o nome da loja */}
+      <MenuLoja site={siteCfg} isDark={isDark} espaco extras={avatar}
+        onToggleDark={() => { const n = !isDark; setIsDark(n); setOptionalItem('landing-theme', n ? 'dark' : 'light') }} />
 
-      <div className="max-w-5xl mx-auto px-4 py-6">
+      <div className={`${vende ? 'max-w-6xl' : 'max-w-5xl'} mx-auto px-4 py-6`}>
         <nav aria-label="Caminho" className="flex items-center flex-wrap gap-1 text-xs mb-4" style={{ color: C.muted }}>
           <Link href="/" className="hover:underline">Início</Link>
           <ChevronRight className="w-3 h-3" />
-          <Link href="/produtos" className="hover:underline">Produtos</Link>
-          <ChevronRight className="w-3 h-3" />
-          <Link href={`/produtos?categoria=${encodeURIComponent(product.category)}`} className="hover:underline font-semibold"
-            style={{ color: destaque }}>{product.category}</Link>
+          {ehCarta ? (
+            <Link href="/cliente/mercado" className="hover:underline font-semibold" style={{ color: destaque }}>Mercado de Cartas</Link>
+          ) : (<>
+            <Link href="/produtos" className="hover:underline">Produtos</Link>
+            <ChevronRight className="w-3 h-3" />
+            <Link href={`/produtos?categoria=${encodeURIComponent(product.category)}`} className="hover:underline font-semibold"
+              style={{ color: destaque }}>{product.category}</Link>
+          </>)}
+          <button title="Compartilhar" aria-label="Compartilhar produto"
+            onClick={() => navigator.share?.({ title: product.name, url: window.location.href }).catch(() => navigator.clipboard?.writeText(window.location.href))}
+            className="ml-auto inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg font-semibold hover:underline" style={{ color: destaque }}>
+            <Share2 className="w-3.5 h-3.5" /> Compartilhar
+          </button>
         </nav>
         
-        <div className="flex flex-col lg:flex-row gap-6">
+        <div className={`flex flex-col lg:flex-row ${vende ? 'gap-6 lg:gap-10' : 'gap-6'}`}>
 
           {/* ── Galeria ── */}
-          <div className="lg:w-[420px] shrink-0 space-y-3">
-            <div className={`overflow-hidden border flex items-center justify-center rounded-3xl`}
+          <div className={`${vende ? 'lg:w-[540px] xl:w-[600px]' : 'lg:w-[420px]'} shrink-0 space-y-3`}>
+            <div className={`relative overflow-hidden border flex items-center justify-center rounded-3xl`}
               style={{ backgroundColor: CN.cardAlt, borderColor: C.border, aspectRatio: '1' }}>
-              {mainImg
+              {mainImg && vende ? (
+                <button type="button" onClick={() => setAmpliada(true)} aria-label="Ampliar a foto"
+                  className="group w-full h-full cursor-zoom-in">
+                  <img ref={fotoRef} src={fotoLeve(mainImg, 1280)} alt={product.name}
+                    className="w-full h-full object-contain p-4 transition-transform duration-300 group-hover:scale-[1.03]" />
+                  <span className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full shadow-sm"
+                    style={{ backgroundColor: 'rgba(15,27,51,0.75)', color: '#FFFFFF' }}>
+                    <ZoomIn className="w-3.5 h-3.5" /> Ampliar
+                  </span>
+                </button>
+              ) : mainImg
                 ? <img src={fotoLeve(mainImg, 960)} alt={product.name} className="w-full h-full object-contain p-6" />
                 : <Package className="w-20 h-20 opacity-10" style={{ color: C.navy }} />
               }
@@ -277,7 +290,7 @@ export default function ProductPage() {
               <div className="flex gap-2 overflow-x-auto pb-1" style={{ scrollbarWidth: 'none' }}>
                 {allImgs.map((url, i) => (
                   <button key={i} onClick={() => setMainImg(url)}
-                    className="shrink-0 w-16 h-16 rounded-xl border-2 overflow-hidden transition-all"
+                    className={`shrink-0 w-16 h-16 ${vende ? 'lg:w-20 lg:h-20' : ''} rounded-xl border-2 overflow-hidden transition-all`}
                     style={{ borderColor: mainImg === url ? destaque : C.border, backgroundColor: C.card }}>
                     <img src={fotoLeve(url, 160)} alt="" className="w-full h-full object-contain p-1" loading="lazy" />
                   </button>
@@ -306,11 +319,11 @@ export default function ProductPage() {
               )}
               <span className="text-xs font-semibold px-3 py-1 rounded-full flex items-center gap-1"
                 style={{ backgroundColor: C.chip, color: C.text }}>
-                <Tag className="w-3 h-3" />{product.category}
+                <Tag className="w-3 h-3" />{ehCarta ? (resumoCarta(product) || 'Carta avulsa') : product.category}
               </span>
             </div>
 
-            <h1 className="text-2xl md:text-3xl font-black leading-tight" style={{ color: C.navy }}>
+            <h1 className={`text-2xl md:text-3xl ${vende ? 'lg:text-4xl' : ''} font-black leading-tight`} style={{ color: C.navy }}>
               {product.name}
             </h1>
 
@@ -466,12 +479,20 @@ export default function ProductPage() {
             )}
 
             <div className="rounded-2xl border divide-y text-sm" style={{ backgroundColor: C.card, borderColor: C.border }}>
-              {([
+              {((ehCarta ? [
+                product.cartaJogo ? ['Jogo', product.cartaJogo] : null,
+                product.cartaCondicao ? ['Estado', CONDICOES_DE_CARTA.find(c => c.valor === product.cartaCondicao)?.rotulo ?? product.cartaCondicao] : null,
+                product.cartaColecao ? ['Coleção', product.cartaColecao] : null,
+                product.cartaNumero ? ['Número', product.cartaNumero] : null,
+                product.cartaRaridade ? ['Raridade', product.cartaRaridade] : null,
+                product.cartaIdioma ? ['Idioma', IDIOMAS_DE_CARTA.find(i => i.valor === product.cartaIdioma)?.rotulo ?? product.cartaIdioma] : null,
+                ['Disponibilidade', emEstoque ? (product.stockQuantity === 1 ? 'Última cópia' : `${product.stockQuantity} cópias`) : 'Vendida'],
+              ] : [
                 ['Categoria', product.category],
                 ['Disponibilidade', emEstoque ? (ehPreVenda ? 'Em pré-venda' : 'Em estoque') : 'Esgotado'],
                 dataRua ? ['Lançamento', fmtData(dataRua)] : null,
                 product.barcode ? ['Código', product.barcode] : null,
-              ].filter(Boolean) as string[][]).map(([label, value]) => (
+              ]).filter(Boolean) as string[][]).map(([label, value]) => (
                 <div key={label as string} className="flex items-center justify-between px-5 py-3">
                   <span style={{ color: C.muted }}>{label}</span>
                   <span className="font-semibold" style={{ color: C.navy }}>{value}</span>
@@ -485,7 +506,7 @@ export default function ProductPage() {
           <section className="mt-12">
             <div className="flex items-end justify-between gap-3 mb-4">
               <h2 className="text-xl md:text-2xl font-black" style={{ color: C.navy }}>Você também pode gostar</h2>
-              <Link href={`/produtos?categoria=${encodeURIComponent(product.category)}`}
+              <Link href={ehCarta ? '/cliente/mercado' : `/produtos?categoria=${encodeURIComponent(product.category)}`}
                 className="text-sm font-black inline-flex items-center gap-0.5 hover:underline shrink-0" style={{ color: destaque }}>
                 Ver mais <ChevronRight className="w-4 h-4" />
               </Link>
@@ -493,12 +514,30 @@ export default function ProductPage() {
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
               {relacionados.map(r => {
                 const { pix, cartao } = precosDe(r)
-                return <CartaoProduto key={r.id} p={r} C={CN} pix={pix} cartao={cartao} href={`/produtos/${r.id}`} />
+                return <CartaoProduto key={r.id} p={r} C={CN} pix={pix} cartao={cartao} href={`/produtos/${r.id}`}
+                  grande={vende} categoria={ehCarta ? (resumoCarta(r) || 'Carta avulsa') : rotuloCategoria(r.category, categorias)} />
               })}
             </div>
           </section>
         )}
       </div>
+
+      {/* ── Foto ampliada (catálogo): a original, na tela toda; fecha no clique ou Esc ── */}
+      {ampliada && mainImg && (
+        <div role="dialog" aria-modal="true" aria-label={`Foto de ${product.name}`}
+          className="fixed inset-0 z-[80] flex items-center justify-center p-4 sm:p-8 bg-black/85 backdrop-blur-sm cursor-zoom-out"
+          onClick={() => setAmpliada(false)}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={mainImg} alt={product.name}
+            // Ocupa a tela (quadrado do menor lado): foto original pequena abria menor que a da página
+            className="w-[min(92vw,92vh)] h-[min(92vw,92vh)] object-contain rounded-2xl bg-white p-2" />
+          <button type="button" onClick={() => setAmpliada(false)} aria-label="Fechar a foto"
+            className="absolute top-4 right-4 w-11 h-11 rounded-full flex items-center justify-center"
+            style={{ backgroundColor: 'rgba(255,255,255,0.15)', color: '#FFFFFF' }}>
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+      )}
 
       {/* ── Modal de login inline ── */}
       {showLogin && (

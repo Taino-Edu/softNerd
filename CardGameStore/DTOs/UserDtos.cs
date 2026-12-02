@@ -36,6 +36,25 @@ public class NotificationPrefs
 
     [JsonPropertyName("browserEnabled")]
     public bool BrowserEnabled { get; set; } = true;
+
+    /// <summary>
+    /// Tipos de aviso que a pessoa mandou ignorar no sininho do painel (v1.89.0): o começo do
+    /// título antes dos dois-pontos, ex. "Fila de espera". Continuam na lista, mas chegam como
+    /// lidos e sem push — ver EquipeDaLoja.
+    /// </summary>
+    [JsonPropertyName("silenciados")]
+    public List<string> Silenciados { get; set; } = new();
+
+    /// <summary>
+    /// Cliente: receber por e-mail o comprovante de inscrição e a cobrança do campeonato (v1.98.0,
+    /// chave "comprovante-inscricao"). Ligado por padrão; desliga em Configurações.
+    /// </summary>
+    [JsonPropertyName("emailsInscricao")]
+    public bool EmailsInscricao { get; set; } = true;
+
+    /// <summary>Cliente: receber o comprovante de compra por e-mail (v1.99.0, chave "comprovante-compra").</summary>
+    [JsonPropertyName("emailsCompra")]
+    public bool EmailsCompra { get; set; } = true;
 }
 
 public class PdvPrefs
@@ -240,6 +259,12 @@ public class ClienteHistoricoDto
     // Totalizadores
     public int     TotalVisitas     { get; set; }
     public decimal TotalGasto       { get; set; }
+    /// <summary>TotalGasto por origem — os quatro somam o TotalGasto (mesma divisão do
+    /// relatório de clientes).</summary>
+    public decimal GastoComandas    { get; set; }
+    public decimal GastoBalcao      { get; set; }
+    public decimal GastoSite        { get; set; }
+    public decimal GastoPreVenda    { get; set; }
     public DateTime? PrimeiraVisita { get; set; }
     public DateTime? UltimaVisita   { get; set; }
 
@@ -265,6 +290,8 @@ public class ComandaHistoricoDto
     public DateTime OpenedAt       { get; set; }
     public DateTime? ClosedAt      { get; set; }
     public string?  TableIdentifier { get; set; }
+    /// <summary>Desconto da loja já tirado do total — sem ele os itens não fecham com o total.</summary>
+    public decimal  DiscountInReais { get; set; }
     public List<ComandaItemHistoricoDto> Items { get; set; } = new();
 }
 
@@ -282,6 +309,13 @@ public class VendaAvulsaHistoricoDto
     public decimal  TotalInReais  { get; set; }
     public string   PaymentMethod { get; set; } = string.Empty;
     public DateTime SoldAt        { get; set; }
+    /// <summary>"Balcao", "Site" ou "PreVenda" (VendaAvulsaService.OrigemDaVenda).</summary>
+    public string   Origem        { get; set; } = "Balcao";
+    /// <summary>Desconto já tirado do total (no balcão ou o do Pix do pedido do site) — sem ele
+    /// os itens não fecham com o total (Maikon 13/11: "deu R$ 41,22 de desconto sem eu pedir").</summary>
+    public decimal  DiscountInReais { get; set; }
+    /// <summary>true = o desconto é o do Pix que a vitrine anuncia, aplicado no pedido do site.</summary>
+    public bool     DescontoDoPix   { get; set; }
     public List<VendaAvulsaItemHistoricoDto> Items { get; set; } = new();
 }
 

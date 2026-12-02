@@ -20,6 +20,11 @@ export interface MyReservation {
   preVendaReleaseDate?: string | null
   /** Intenção de pagamento declarada na criação: "pix" | "retirada" | null (não declarado). */
   paymentMethod?: string | null
+  /** Produto marcado como pré-venda (o resto é pedido de produto com estoque). */
+  productIsPreVenda?: boolean
+  /** Preço congelado no pedido (pedido antigo cai no preço atual). */
+  precoUnitarioEmReais?: number | null
+  subtotalEmReais?: number | null
 }
 
 export interface ReservationPixStatus {
@@ -104,4 +109,6 @@ export const reservationApi = {
   updateQuantity: (id: string, quantity: number)   => api.put<AdminReservation>(`/api/reservations/${id}/quantity`, { quantity }),
   /** Contagem de pessoas na fila (dashboard admin). Rota legada mantida no backend. */
   filaPendentesCount: () => api.get<{ count: number }>('/api/products/waitlist/pre-venda/pendentes'),
+  /** Pedidos de pré-venda em aberto (sem pagar ou esperando retirada) — número do menu do painel. */
+  abertosCount: () => api.get<{ count: number }>('/api/reservations/abertos/contagem'),
 }

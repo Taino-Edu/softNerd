@@ -279,7 +279,7 @@ public class PixReconciliationServiceTests
         var db   = CreateDb(nameof(Reconciliar_ComandaPaga_FechaComandaViaServico));
         var user = await SeedBaseAsync(db);
 
-        var comanda = new Comanda { UserId = user.Id, Status = ComandaStatus.Aberta };
+        var comanda = new Comanda { UserId = user.Id, Status = ComandaStatus.Aberta, TotalInCents = 10000 };
         db.Comandas.Add(comanda);
         var pix = NovaCobranca(PixCobrancaOrigem.Comanda);
         pix.ComandaId = comanda.Id;
@@ -329,6 +329,67 @@ public class PixReconciliationServiceTests
             It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<int>(),
             It.IsAny<Guid?>(), It.IsAny<int>(), It.IsAny<DateTime?>()), Times.Never,
             "comanda já fechada por outro caminho não pode ser fechada de novo (pontos duplicados)");
+    }
+
+    [Fact]
+    public async Task Reconciliar_ComandaComDesconto_FechaComODescontoGravado()
+    {
+        var db   = CreateDb(nameof(Reconciliar_ComandaComDesconto_FechaComODescontoGravado));
+        var user = await SeedBaseAsync(db);
+
+        // Comanda de R$ 100, QR de R$ 90 com R$ 10 de desconto dado no fechamento.
+        var comanda = new Comanda { UserId = user.Id, Status = ComandaStatus.Aberta, TotalInCents = 10000 };
+        db.Comandas.Add(comanda);
+        var pix = NovaCobranca(PixCobrancaOrigem.Comanda, 9000);
+        pix.ComandaId = comanda.Id;
+        pix.DescontoEmCentavos = 1000;
+        db.PixCobrancas.Add(pix);
+        await db.SaveChangesAsync();
+
+        var comandaSvc = new Mock<IComandaService>();
+        comandaSvc.Setup(c => c.CloseComandaAsync(
+                comanda.Id, It.IsAny<Guid>(), "Pix",
+                It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<int>(),
+                It.IsAny<Guid?>(), It.IsAny<int>(), It.IsAny<DateTime?>()))
+            .ReturnsAsync(new ComandaDto { Id = comanda.Id });
+
+        var service = CreateService(db, CreateInterMock("CONCLUIDA").Object, comandaSvc.Object);
+        await service.ReconciliarAsync(pix);
+
+        comandaSvc.Verify(c => c.CloseComandaAsync(
+            comanda.Id, It.IsAny<Guid>(), "Pix",
+            It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<int>(),
+            It.IsAny<Guid?>(), 1000, It.IsAny<DateTime?>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Reconciliar_ComandaMudouDepoisDoQr_NaoFechaNemInventaDescontoEAvisaAdmin()
+    {
+        var db   = CreateDb(nameof(Reconciliar_ComandaMudouDepoisDoQr_NaoFechaNemInventaDescontoEAvisaAdmin));
+        var user = await SeedBaseAsync(db);
+        db.Users.Add(new User { Id = Guid.NewGuid(), Name = "Dono", Email = "dono@teste.local", PasswordHash = "hash", Role = UserRole.Admin, IsActive = true });
+
+        // QR de R$ 90 (R$ 100 com R$ 10 de desconto); depois entrou um item de R$ 20.
+        var comanda = new Comanda { UserId = user.Id, Status = ComandaStatus.Aberta, TotalInCents = 12000 };
+        db.Comandas.Add(comanda);
+        var pix = NovaCobranca(PixCobrancaOrigem.Comanda, 9000);
+        pix.ComandaId = comanda.Id;
+        pix.DescontoEmCentavos = 1000;
+        db.PixCobrancas.Add(pix);
+        await db.SaveChangesAsync();
+
+        var comandaSvc = new Mock<IComandaService>();
+        var service    = CreateService(db, CreateInterMock("CONCLUIDA").Object, comandaSvc.Object);
+        var result     = await service.ReconciliarAsync(pix);
+
+        result.BaixaEfetuada.Should().BeTrue("o dinheiro caiu: a cobrança é baixada");
+        result.ComandaFechada.Should().BeNull();
+        comandaSvc.Verify(c => c.CloseComandaAsync(
+            It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<string>(),
+            It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<int>(),
+            It.IsAny<Guid?>(), It.IsAny<int>(), It.IsAny<DateTime?>()), Times.Never,
+            "o item novo sairia de graça (R$ 30 de desconto que ninguém deu)");
+        (await db.Notifications.CountAsync(n => n.Title == "Pix de comanda: conferir o fechamento")).Should().BeGreaterThan(0);
     }
 
     // ── Campeonato ────────────────────────────────────────────────────────────
@@ -402,6 +463,92 @@ public class PixReconciliationServiceTests
         // Segunda passada não avisa de novo — o claim atômico barra antes da baixa.
         await service.ReconciliarAsync(pix);
         db.Notifications.Count(n => n.UserId == user.Id).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Reconciliar_InscricaoPaga_MandaOComprovantePorEmailUmaVez()
+    {
+        var db   = CreateDb(nameof(Reconciliar_InscricaoPaga_MandaOComprovantePorEmailUmaVez));
+        var user = await SeedBaseAsync(db);
+        var championship = new Championship { Name = "Torneio Teste", Game = "Magic", EntryFeeInCents = 5000, StartDate = DateTime.UtcNow.AddDays(2) };
+        db.Championships.Add(championship);
+        var participant = new ChampionshipParticipant
+        {
+            ChampionshipId = championship.Id, UserId = user.Id, PlayerNumber = 7,
+            InscricaoExpiraEm = DateTime.UtcNow.AddMinutes(20), // vaga segurada esperando o Pix
+        };
+        db.ChampionshipParticipants.Add(participant);
+        var pix = NovaCobranca(PixCobrancaOrigem.Campeonato, 5000);
+        pix.ChampionshipParticipantId = participant.Id;
+        db.PixCobrancas.Add(pix);
+        await db.SaveChangesAsync();
+        var email   = new Mock<IEmailService>();
+        var service = CreateService(db, CreateInterMock("CONCLUIDA").Object, new Mock<IComandaService>().Object, email: email.Object);
+
+        await service.ReconciliarAsync(pix);
+        await service.ReconciliarAsync(pix); // robô e tela juntos
+
+        email.Verify(e => e.SendComprovanteInscricaoAsync("cliente@test.com", It.Is<ComprovanteInscricaoEmail>(c =>
+            c.Campeonato == "Torneio Teste" && c.NumeroDoJogador == 7 && c.Valor == "R$ 50,00" && c.FormaDePagamento == "Pix" && c.PagoEm != null)),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task Reconciliar_InscricaoPaga_TaxaMudouDepois_ComprovanteMostraOValorPago()
+    {
+        // A loja subiu a taxa depois de gerar o Pix: o comprovante é do que foi pago (Codex no PR #193)
+        var db   = CreateDb(nameof(Reconciliar_InscricaoPaga_TaxaMudouDepois_ComprovanteMostraOValorPago));
+        var user = await SeedBaseAsync(db);
+        var championship = new Championship { Name = "Torneio Teste", Game = "Magic", EntryFeeInCents = 3000, StartDate = DateTime.UtcNow.AddDays(2) };
+        db.Championships.Add(championship);
+        var participant = new ChampionshipParticipant
+        {
+            ChampionshipId = championship.Id, UserId = user.Id, PlayerNumber = 2, InscricaoExpiraEm = DateTime.UtcNow.AddMinutes(20),
+        };
+        db.ChampionshipParticipants.Add(participant);
+        var pix = NovaCobranca(PixCobrancaOrigem.Campeonato, 2500);
+        pix.ChampionshipParticipantId = participant.Id;
+        db.PixCobrancas.Add(pix);
+        await db.SaveChangesAsync();
+        var email   = new Mock<IEmailService>();
+        var service = CreateService(db, CreateInterMock("CONCLUIDA").Object, new Mock<IComandaService>().Object, email: email.Object);
+
+        await service.ReconciliarAsync(pix);
+
+        email.Verify(e => e.SendComprovanteInscricaoAsync(It.IsAny<string>(), It.Is<ComprovanteInscricaoEmail>(c => c.Valor == "R$ 25,00")), Times.Once);
+    }
+
+    [Fact]
+    public async Task Reconciliar_InscricaoPaga_AvisaALojaUmaVez_ComValorEVagas()
+    {
+        // Chave "aviso-inscricao-loja": a equipe fica sabendo que a vaga foi paga
+        var db   = CreateDb(nameof(Reconciliar_InscricaoPaga_AvisaALojaUmaVez_ComValorEVagas));
+        var user = await SeedBaseAsync(db);
+        var dono = new User { Name = "Maikon", Email = "dono@test.com", PasswordHash = "x", Role = UserRole.Admin, IsActive = true };
+        db.Users.Add(dono);
+        var championship = new Championship { Name = "Torneio Teste", Game = "Magic", EntryFeeInCents = 5000, MaxParticipants = 16, StartDate = DateTime.UtcNow.AddDays(2) };
+        db.Championships.Add(championship);
+        var participant = new ChampionshipParticipant
+        {
+            ChampionshipId = championship.Id, UserId = user.Id, PlayerNumber = 3, InscricaoExpiraEm = DateTime.UtcNow.AddMinutes(20),
+        };
+        db.ChampionshipParticipants.Add(participant);
+        var pix = NovaCobranca(PixCobrancaOrigem.Campeonato, 5000);
+        pix.ChampionshipParticipantId = participant.Id;
+        db.PixCobrancas.Add(pix);
+        await db.SaveChangesAsync();
+        var push    = new Mock<IPushService>();
+        var service = CreateService(db, CreateInterMock("CONCLUIDA").Object, new Mock<IComandaService>().Object, push: push.Object);
+
+        await service.ReconciliarAsync(pix);
+        await service.ReconciliarAsync(pix); // robô e tela juntos
+
+        var aviso = db.Notifications.Single(n => n.UserId == dono.Id);
+        aviso.Title.Should().StartWith("Inscrição paga: ");
+        aviso.Body.Should().Contain("Torneio Teste").And.Contain("R$ 50,00").And.Contain("#3").And.Contain("1 de 16 vagas");
+        aviso.Link.Should().Be($"/admin/campeonatos?abrir={championship.Id}");
+        push.Verify(p => p.SendToManyAsync(It.Is<IEnumerable<Guid>>(ids => ids.Contains(dono.Id)),
+            It.Is<string>(t => t.StartsWith("Inscrição paga")), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string?>()), Times.Once);
     }
 
     // ── Reserva (pré-venda) ───────────────────────────────────────────────────
@@ -509,6 +656,8 @@ public class PixReconciliationServiceTests
             .Should().ContainSingle().Which.Should().Contain("reativado");
         (await db.ExternalTransactions.SingleAsync(x => x.ExternalId == pix.TxId)).Notes
             .Should().Contain("pago depois de cancelado");
+        (await db.Notifications.Where(n => n.UserId == reserva.UserId).Select(n => n.Title).ToListAsync())
+            .Should().Equal(new[] { "Pagamento confirmado ✅" }, "o pedido voltou como pago: o cliente precisa saber que é só retirar");
     }
 
     [Fact]
@@ -605,8 +754,31 @@ public class PixReconciliationServiceTests
         var reserva = await db.ProductReservations.AsNoTracking().SingleAsync();
         reserva.ExpiresAt.Should().BeNull();
         reserva.VendaAvulsaId.Should().BeNull("o Homologar continua podendo registrar a venda");
-        (await db.Notifications.Where(n => n.UserId == admin.Id).Select(n => n.Title).SingleAsync())
-            .Should().Contain("sem venda");
+        (await db.Notifications.Where(n => n.UserId == admin.Id).Select(n => n.Title).ToListAsync())
+            .Should().Contain(t => t.Contains("sem venda"));
+    }
+
+    // ── v1.88.0 (chave avisos-pra-equipe): Pix de pedido do site pago avisa a loja ──
+
+    [Theory]
+    [InlineData(true, 1)]
+    [InlineData(false, 0)]
+    public async Task Reconciliar_PedidoPago_AvisaALojaSoComAChaveLigada(bool ligada, int avisos)
+    {
+        var db = CreateDb(nameof(Reconciliar_PedidoPago_AvisaALojaSoComAChaveLigada) + ligada);
+        var (_, pix, admin) = await SeedPedidoNaoPagoAsync(db);
+        db.FuncionalidadesEstado.Add(new FuncionalidadeEstado { Codigo = Funcionalidades.AvisosPraEquipe, Ligada = ligada });
+        await db.SaveChangesAsync();
+        var service = CreateService(db, CreateInterMock("CONCLUIDA").Object, new Mock<IComandaService>().Object);
+
+        await service.ReconciliarAsync(pix);
+
+        var titulos = await db.Notifications.Where(n => n.UserId == admin.Id && n.Title.StartsWith("Pix pago")).Select(n => n.Title).ToListAsync();
+        titulos.Should().HaveCount(avisos);
+
+        // Robô e tela juntos: a segunda passada não repete o aviso
+        await service.ReconciliarAsync(pix);
+        (await db.Notifications.CountAsync(n => n.UserId == admin.Id && n.Title.StartsWith("Pix pago"))).Should().Be(avisos);
     }
 
     [Fact]
@@ -706,5 +878,30 @@ public class PixReconciliationServiceTests
         result.BaixaEfetuada.Should().BeFalse();
         pix.PagoEm.Should().BeNull();
         pix.Status.Should().Be("ATIVA", "falha na consulta deixa a cobrança pra próxima tentativa");
+    }
+
+    // ── v1.97.0 (chave avisos-pedido-cliente): o cliente sabe do Pix confirmado mesmo de tela fechada ──
+
+    [Theory]
+    [InlineData(true, 1)]
+    [InlineData(false, 0)]
+    public async Task Reconciliar_PedidoPago_AvisaOClienteSoComAChaveLigada(bool ligada, int avisos)
+    {
+        var db = CreateDb(nameof(Reconciliar_PedidoPago_AvisaOClienteSoComAChaveLigada) + ligada);
+        var (reserva, pix, _) = await SeedPedidoNaoPagoAsync(db);
+        db.FuncionalidadesEstado.Add(new FuncionalidadeEstado { Codigo = Funcionalidades.AvisosPedidoCliente, Ligada = ligada });
+        await db.SaveChangesAsync();
+        var service = CreateService(db, CreateInterMock("CONCLUIDA").Object, new Mock<IComandaService>().Object);
+
+        await service.ReconciliarAsync(pix);
+
+        var avisosDoCliente = await db.Notifications.AsNoTracking()
+            .Where(n => n.UserId == reserva.UserId && n.Title == "Pagamento confirmado ✅").ToListAsync();
+        avisosDoCliente.Should().HaveCount(avisos);
+        if (ligada) avisosDoCliente[0].Body.Should().Contain("Blister").And.Contain("80,00");
+
+        // Robô e tela juntos: a segunda passada não repete o aviso
+        await service.ReconciliarAsync(pix);
+        (await db.Notifications.CountAsync(n => n.UserId == reserva.UserId && n.Title == "Pagamento confirmado ✅")).Should().Be(avisos);
     }
 }

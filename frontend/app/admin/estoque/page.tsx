@@ -9,15 +9,18 @@ import { Plus, Edit2, Trash2, AlertTriangle, Package, Search, X, Loader2, Check,
 import ImageUpload from '@/components/admin/ImageUpload'
 import { gerarRelatorioOperacional, gerarRelatorioGerencial } from '@/lib/relatorio-estoque'
 import CameraScanner from '@/components/CameraScanner'
-import { startHub, stopHub } from '@/lib/signalr'
+import { startHub, stopHub, recarregarSeDesconectado } from '@/lib/signalr'
 import { brl } from '@/lib/format'
+import ReferenciaEstoque from '@/components/admin/ReferenciaEstoque'
 
 // ── Drawer de detalhe do produto ─────────────────────────────────────────────
-function ProductDrawer({ product, onClose, onEdit, onStock }: {
+function ProductDrawer({ product, onClose, onEdit, onStock, onAtualizado }: {
   product: Product
   onClose: () => void
   onEdit:  () => void
   onStock: (id: string, delta: number) => void
+  /** Ligou ao catálogo / mudou o preço pela referência (v1.94.0): atualiza a gaveta e a lista */
+  onAtualizado: (p: Product) => void
 }) {
   const [imgIdx, setImgIdx] = useState(0)
   const [wlEntries, setWlEntries] = useState<AdminReservation[]>([])
@@ -76,7 +79,8 @@ function ProductDrawer({ product, onClose, onEdit, onStock }: {
           </div>
         </div>
 
-        <div className="overflow-y-auto flex-1 p-5 space-y-4">
+        {/* pb-24: o fim da gaveta rola acima dos botões flutuantes (assistente e VLibras), que ficam por cima dela */}
+        <div className="overflow-y-auto flex-1 p-5 pb-24 space-y-4">
           {/* Imagem */}
           {images.length > 0 ? (
             <div className="space-y-2">
@@ -185,6 +189,9 @@ function ProductDrawer({ product, onClose, onEdit, onStock }: {
               </div>
             )}
           </div>
+
+          {/* ── Preço de referência do catálogo (v1.94.0, chave preco-referencia-estoque) ── */}
+          <ReferenciaEstoque product={product} onAtualizado={onAtualizado} />
 
           {/* ── Fila (produto que ainda não chegou) ── */}
           {product.isPreVenda && (
@@ -803,15 +810,20 @@ export default function EstoquePage() {
   // Comanda* cobre as vendas da comanda. Refetch silencioso, sem piscar a tela.
   useEffect(() => {
     let hub: Awaited<ReturnType<typeof startHub>> | undefined
+    let saiu = false
     const atualiza = () => fetch(true)
     startHub().then(h => {
+      if (saiu) return // a tela já saiu (ou o Strict Mode desmontou): não deixa handler pendurado
       hub = h
       hub.on('StockChanged', atualiza)
       hub.on('ComandaUpdated', atualiza)
       hub.on('ComandaClosed', atualiza)
       hub.on('ComandaCancelled', atualiza)
     }).catch(() => {})
+    const paraFallback = recarregarSeDesconectado(atualiza)
     return () => {
+      saiu = true
+      paraFallback()
       hub?.off('StockChanged', atualiza)
       hub?.off('ComandaUpdated', atualiza)
       hub?.off('ComandaClosed', atualiza)
@@ -897,6 +909,7 @@ export default function EstoquePage() {
           onClose={() => setDrawer(null)}
           onEdit={() => { setModal(drawer); setDrawer(null) }}
           onStock={async (id, delta) => { await handleStock(id, delta); setDrawer(prev => prev ? { ...prev, stockQuantity: prev.stockQuantity + delta } : null) }}
+          onAtualizado={p => { setDrawer(p); setProducts(prev => prev.map(x => x.id === p.id ? { ...x, ...p } : x)) }}
         />
       )}
 

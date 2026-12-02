@@ -16,6 +16,12 @@ public class LigaMensalDto
 
 public class LigaMensalRankingDto
 {
+    /// <summary>Posição no ranking. Desempate: mais etapas jogadas, depois mais etapas vencidas;
+    /// empatado nos três divide a posição (1º, 1º, 3º).</summary>
+    public int Position { get; set; }
+    /// <summary>Etapas vencidas (1º lugar) no período — segundo critério de desempate.</summary>
+    public int Titles { get; init; }
+
     /// <summary>Id do jogador; numa linha só de lançamento manual, o id do lançamento.</summary>
     public Guid UserId { get; init; }
     public string PlayerName { get; init; } = string.Empty;

@@ -53,7 +53,7 @@ export default function ClientesAnalisesPage() {
           </h1>
           <p className="text-gray-400 text-sm mt-0.5">
             Ranking por gasto no período — comandas fechadas
-            {filtro.incluirPdv ? ' e vendas do caixa' : ''}
+            {filtro.incluirPdv ? ', balcão (PDV), pedidos do site e pré-venda' : ''}
           </p>
         </div>
         <button onClick={reload} disabled={loading} className="btn-secondary text-sm">

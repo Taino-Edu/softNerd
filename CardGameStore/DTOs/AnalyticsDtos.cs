@@ -55,6 +55,12 @@ public class ClienteInsightDto
     public string? Email        { get; set; }
     public string? WhatsApp     { get; set; }
     public decimal GastoTotal   { get; set; }
+    /// <summary>GastoTotal por origem. Balcão, Site e PreVenda só vêm preenchidos com
+    /// <c>incluirPdv=true</c>; sem isso o GastoTotal é só de comanda.</summary>
+    public decimal GastoComandas { get; set; }
+    public decimal GastoBalcao   { get; set; }
+    public decimal GastoSite     { get; set; }
+    public decimal GastoPreVenda { get; set; }
     public decimal TicketMedio  { get; set; }
     public int     NumVisitas   { get; set; }
     public DateTime? UltimaVisita { get; set; }

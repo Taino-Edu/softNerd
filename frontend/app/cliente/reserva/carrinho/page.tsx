@@ -3,18 +3,21 @@
 // estoque, resumo ao lado com o total no Pix, e quem não está logado vê "Entre pra ver sua sacola".
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
+import MenuLoja from '@/components/loja/MenuLoja'
+import { setOptionalItem } from '@/lib/cookieConsent'
 import { reservationApi, productApi, siteConfigApi, categoryApi, ReservationPixStatus, Product, ProductCategory, SiteConfigDto } from '@/lib/api'
 import { isLoggedIn } from '@/lib/auth'
 import { useReservationCart } from '@/hooks/useReservationCart'
 import { calcPrecoVitrine, resolvePixPercent } from '@/lib/precoVitrine'
 import {
-  ChevronLeft, Trash2, Minus, Plus, BookmarkPlus, QrCode, Copy, CheckCircle,
+  Trash2, Minus, Plus, BookmarkPlus, QrCode, Copy, CheckCircle,
   Loader2, RefreshCw, Package, ShoppingBag, PackageCheck, Wallet, Store, LogIn, ChevronRight,
 } from 'lucide-react'
 import { mixHex } from '@/lib/colors'
 import toast, { Toaster } from 'react-hot-toast'
 import { brl } from '@/lib/format'
 import { fotoLeve } from '@/lib/fotoLeve'
+import { useFuncionalidade } from '@/lib/useFuncionalidade'
 
 const NAVY = '#0C3D5A'
 
@@ -34,6 +37,11 @@ export default function ReservationCartPage() {
   const [pixLoading, setPixLoading] = useState(false)
   const [verifying, setVerifying] = useState(false)
   const [semLogin, setSemLogin] = useState(false)
+  // Depois de confirmar: quanto dá o Pix (a tela não dizia) e o erro do Pix fixo no cartão
+  // (o aviso sumia em 3 s, rápido demais no celular). Teste do fluxo do cliente, 06/11.
+  const [pixPedidoCents, setPixPedidoCents] = useState<number | null>(null)
+  const [juntou, setJuntou] = useState(false)
+  const [pixErro, setPixErro] = useState<string | null>(null)
 
   const C = isDark ? {
     bg: '#121215', card: '#1A1A1F', border: 'rgba(255,255,255,0.07)',
@@ -58,11 +66,28 @@ export default function ReservationCartPage() {
   // Quanto o carrinho inteiro sai no Pix — é aqui que o cliente decide como vai pagar.
   // O percentual pode ser diferente item a item (Pokémon 3%, resto no padrão), então a
   // conta é feita por item e somada; nada disso trava a tela se a API não responder.
+  const [catalogoCarregado, setCatalogoCarregado] = useState(false)
   useEffect(() => {
-    productApi.list().then(r => setCatalogo(r.data)).catch(() => {})
+    productApi.list().then(r => setCatalogo(r.data)).catch(() => {}).finally(() => setCatalogoCarregado(true))
     siteConfigApi.get().then(r => setSiteCfg(r.data)).catch(() => {})
     categoryApi.list().then(r => setCategorias(r.data)).catch(() => {})
   }, [])
+
+  // Carta avulsa (v1.91.0, chave cartas-como-produto) não está na lista de Produtos: o que está na sacola e não
+  // veio nela é buscado pelo id — senão a carta ficava sem limite de estoque e com o desconto do Pix errado.
+  const idsFaltando = catalogoCarregado
+    ? [...new Set(items.map(i => i.productId))].filter(id => !catalogo.some(p => p.id === id)).sort().join(',')
+    : ''
+  useEffect(() => {
+    if (!idsFaltando) return
+    let vivo = true
+    Promise.all(idsFaltando.split(',').map(id => productApi.get(id).then(r => r.data).catch(() => null)))
+      .then(achados => {
+        if (!vivo) return
+        setCatalogo(c => [...c, ...achados.filter((p): p is Product => !!p && !c.some(x => x.id === p.id))])
+      })
+    return () => { vivo = false }
+  }, [idsFaltando])
 
   const pixTotalCents = siteCfg && catalogo.length > 0
     ? items.reduce((soma, i) => {
@@ -73,6 +98,15 @@ export default function ReservationCartPage() {
       }, 0)
     : null
   const pixEconomiaCents = pixTotalCents != null ? totalCents - pixTotalCents : 0
+
+  // Chave pix-pedido-com-desconto: o QR do pedido cobra o preço congelado menos o desconto do Pix
+  // da loja (mesma conta da API, Services/Pedidos/DescontoPixPedido.cs). Desligada: preço cheio.
+  const pixComDesconto = useFuncionalidade('pix-pedido-com-desconto') === true
+  function valorNoPixDoItem(productId: string, unitarioCents: number) {
+    if (!pixComDesconto || !siteCfg) return unitarioCents
+    const pct = Math.min(100, Math.max(0, resolvePixPercent(catalogo.find(p => p.id === productId), categorias, siteCfg.pixDiscountPercent)))
+    return Math.floor(unitarioCents * (100 - pct) / 100)
+  }
 
   // allowFila=true só vem do diálogo de "acabou o estoque" — nunca por padrão,
   // pra reserva (estoque na hora) e fila (ainda não chegou) não se misturarem sozinhas.
@@ -85,6 +119,14 @@ export default function ReservationCartPage() {
         allowFila
       )
       setGroupId(data.groupId)
+      // Somou num pedido anterior sem pagar: o valor do Pix é o do pedido inteiro, que só o QR sabe
+      setJuntou(!!data.juntou)
+      // O que o QR vai cobrar: o preço congelado dos itens separados (os de fila não entram no Pix).
+      // Não é a estimativa "no Pix" da sacola — a cobrança da reserva usa o preço congelado (Codex, #147).
+      const separados = data.items.filter(i => i.kind === 'pre_venda')
+      setPixPedidoCents(data.juntou || separados.length === 0 || separados.some(i => i.precoUnitarioEmReais == null)
+        ? null
+        : separados.reduce((s, i) => s + valorNoPixDoItem(i.productId, Math.round((i.precoUnitarioEmReais ?? 0) * 100)) * i.quantity, 0))
       setTemFila(data.items.some(i => i.kind === 'fila'))
       clear()
       // Chave pedido-pix-junto: somou no pedido sem pagar que ele já tinha — um Pix só com o total
@@ -117,12 +159,13 @@ export default function ReservationCartPage() {
   async function handleGerarPix() {
     if (!groupId) return
     setPixLoading(true)
+    setPixErro(null)
     try {
       const { data } = await reservationApi.gerarPix(groupId)
       setPix({ hasPix: true, ...data })
     } catch (e) {
       const msg = (e as { response?: { data?: { message?: string; Message?: string } } })?.response?.data
-      toast.error(msg?.message ?? msg?.Message ?? 'Pix indisponível no momento — pague na retirada.')
+      setPixErro(msg?.message ?? msg?.Message ?? 'Pix indisponível no momento — pague na retirada.')
     } finally {
       setPixLoading(false)
     }
@@ -157,23 +200,14 @@ export default function ReservationCartPage() {
   const qtdItens  = items.reduce((n, i) => n + i.quantity, 0)
   const voltar    = '/cliente/reserva/carrinho'
 
+  // Menu do site, igual ao da página principal (components/loja/MenuLoja); antes era só o nome e
+  // "Continuar comprando" — dali não se chegava em Torneios, Liga nem Minha Conta
   const barra = (
-    <nav className="sticky top-0 z-40 h-16 flex items-center border-b"
-      style={{ backgroundColor: mixHex(corTopo, '#000000', 0.32), borderColor: 'rgba(255,255,255,0.08)' }}>
-      <div className="w-full max-w-5xl mx-auto px-4 flex items-center gap-3">
-        <Link href="/" className="flex items-center gap-2.5 min-w-0 shrink hover:opacity-90">
-          {siteCfg?.logoUrl && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={fotoLeve(siteCfg.logoUrl, 160) ?? siteCfg.logoUrl} alt="" className="h-10 w-10 object-contain shrink-0" />
-          )}
-          <span className="font-black text-lg leading-none truncate" style={{ color: '#FFFFFF' }}>{siteCfg?.siteName ?? 'Santuário Nerd'}</span>
-        </Link>
-        <Link href="/produtos" className="ml-auto inline-flex items-center gap-1 text-sm font-semibold px-3 py-2 rounded-xl hover:bg-white/10 shrink-0"
-          style={{ color: '#FFFFFF' }}>
-          <ChevronLeft className="w-4 h-4" /> <span className="hidden sm:inline">Continuar comprando</span><span className="sm:hidden">Loja</span>
-        </Link>
-      </div>
-    </nav>
+    <MenuLoja site={siteCfg} isDark={isDark} espaco onToggleDark={() => {
+      const next = !isDark
+      setIsDark(next)
+      setOptionalItem('landing-theme', next ? 'dark' : 'light')
+    }} />
   )
 
   // Passos: 1 Sacola → 2 Reserva → 3 Retirada
@@ -269,6 +303,19 @@ export default function ReservationCartPage() {
               <QrCode className="w-4 h-4" style={{ color: C.pix }} /> Quer adiantar? Pague no Pix
               <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full" style={{ backgroundColor: `${C.pix}1A`, color: C.pix }}>opcional</span>
             </h2>
+            {!pix?.hasPix && !pix?.pixCopiaCola && (
+              <p className="text-sm" style={{ color: C.text }}>
+                {pixPedidoCents != null && pixPedidoCents > 0
+                  ? <>O Pix sai com <strong style={{ color: C.pix }}>{fmt(pixPedidoCents)}</strong>.</>
+                  : juntou ? 'O Pix sai com o total do pedido, somado ao que você já tinha.' : null}
+              </p>
+            )}
+            {pixErro && (
+              <p role="alert" className="text-sm font-semibold px-3 py-2.5 rounded-xl"
+                style={{ color: '#B91C1C', backgroundColor: 'rgba(185,28,28,0.08)' }}>
+                {pixErro}
+              </p>
+            )}
             {!pix?.hasPix && !pix?.pixCopiaCola ? (
               <button onClick={handleGerarPix} disabled={pixLoading}
                 className="w-full flex items-center justify-center gap-2 py-3.5 rounded-2xl font-black text-sm transition-all active:scale-95 disabled:opacity-60"
@@ -310,7 +357,7 @@ export default function ReservationCartPage() {
           <div className="mt-4">{garantias}</div>
 
           <div className="mt-4 grid grid-cols-2 gap-2">
-            <Link href="/cliente/perfil"
+            <Link href="/cliente/perfil?tab=reservas"
               className="flex items-center justify-center gap-2 py-3 rounded-2xl font-bold text-sm border transition-all hover:opacity-80"
               style={{ borderColor: C.border, color: C.navy, backgroundColor: C.card }}>
               Minhas reservas

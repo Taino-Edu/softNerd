@@ -48,7 +48,9 @@ export interface UserPreferences {
   vlibras:       { enabled: boolean; corner: PrefCorner }
   /** Widget lateral de timer de torneio — mesma ideia do VLibras, visível em todo o sistema. */
   timer:         { enabled: boolean; corner: PrefCorner }
-  notifications: { soundEnabled: boolean; browserEnabled: boolean }
+  /** silenciados: tipos de aviso ignorados no sininho do painel ("Fila de espera", …) */
+  /** emailsInscricao: cliente recebe comprovante e cobrança de campeonato por e-mail (v1.98.0) */
+  notifications: { soundEnabled: boolean; browserEnabled: boolean; silenciados: string[]; emailsInscricao: boolean; emailsCompra: boolean }
   /** defaultDiscount é % livre (0–100) — os atalhos 5/10/15/20 são só sugestão de tela. */
   pdv:           { defaultDiscount: number }
   dashboard:     { refreshInterval: DashRefreshInterval; chartScheme: DashChartScheme; panels: DashboardPanels }
@@ -63,7 +65,7 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   aiButton:      { mode: 'draggable', corner: 'bottom-right', enabled: true },
   vlibras:       { enabled: true, corner: 'bottom-right' },
   timer:         { enabled: true, corner: 'bottom-right' },
-  notifications: { soundEnabled: true, browserEnabled: true },
+  notifications: { soundEnabled: true, browserEnabled: true, silenciados: [], emailsInscricao: true, emailsCompra: true },
   pdv:           { defaultDiscount: 0 },
   dashboard:     { refreshInterval: 30, chartScheme: 'default', panels: DEFAULT_DASHBOARD_PANELS },
 }
@@ -118,6 +120,7 @@ export interface ClienteHistoricoComanda {
   id: string; status: string; totalInReais: number
   paymentMethod: string | null; secondPaymentMethod: string | null
   openedAt: string; closedAt: string | null; tableIdentifier: string | null
+  discountInReais?: number
   items: ClienteHistoricoComandaItem[]
 }
 
@@ -127,6 +130,9 @@ export interface ClienteHistoricoVendaAvulsaItem {
 
 export interface ClienteHistoricoVendaAvulsa {
   id: string; totalInReais: number; paymentMethod: string; soldAt: string
+  /** 'Balcao' | 'Site' | 'PreVenda' */
+  origem: string
+  discountInReais?: number; descontoDoPix?: boolean
   items: ClienteHistoricoVendaAvulsaItem[]
 }
 
@@ -146,7 +152,11 @@ export interface ClienteHistoricoCampeonato {
 export interface ClienteHistoricoDto {
   userId: string; userName: string
   totalVisitas: number; totalGasto: number
+  /** totalGasto por origem — os quatro somam o total */
+  gastoComandas: number; gastoBalcao: number; gastoSite: number; gastoPreVenda: number
   primeiraVisita: string | null; ultimaVisita: string | null
+  /** Comandas vêm paginadas: `comandas` é só a página pedida, `totalComandas` é todas */
+  totalComandas: number; page: number; pageSize: number
   comandas: ClienteHistoricoComanda[]
   vendasAvulsas: ClienteHistoricoVendaAvulsa[]
   crediarios: ClienteHistoricoCrediario[]
@@ -157,7 +167,8 @@ export const userApi = {
   list:      (search?: string, role?: string) => api.get<UserSummary[]>('/api/user', { params: { search, role } }),
   getById:   (id: string)      => api.get<UserSummary>(`/api/user/${id}`),
   me:        ()                => api.get<UserProfile>('/api/user/me'),
-  historico: (id: string)      => api.get<ClienteHistoricoDto>(`/api/user/${id}/historico`),
+  historico: (id: string, page = 1, pageSize = 50) =>
+    api.get<ClienteHistoricoDto>(`/api/user/${id}/historico`, { params: { page, pageSize } }),
   addPoints: (id: string, points: number, reason?: string) =>
     api.post<UserSummary>(`/api/user/${id}/points`, { points, reason }),
   adjustBalance: (id: string, amountInCents: number, reason?: string) =>

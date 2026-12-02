@@ -153,6 +153,10 @@ ALTER TABLE product_reservations ADD COLUMN IF NOT EXISTS unit_price_in_cents IN
 ALTER TABLE product_reservations ADD COLUMN IF NOT EXISTS venda_avulsa_id VARCHAR(80) NULL;
 -- Snapshot JSON dos itens cobrados numa cobrança Pix de reserva (baixa vinculada)
 ALTER TABLE pix_cobrancas ADD COLUMN IF NOT EXISTS reservation_item_ids TEXT NULL;
+-- QR Pix da comanda com desconto (v1.82.3): o desconto autorizado fica gravado na cobrança
+ALTER TABLE pix_cobrancas ADD COLUMN IF NOT EXISTS desconto_em_centavos INTEGER NULL;
+-- QR Pix no PDV (v1.103.0): a venda montada no caixa, registrada só quando o Pix cai
+ALTER TABLE pix_cobrancas ADD COLUMN IF NOT EXISTS venda_avulsa_pedido TEXT NULL;
 
 -- Registro de migrações únicas de dados (protege updates não-idempotentes)
 CREATE TABLE IF NOT EXISTS app_migrations (
@@ -471,11 +475,63 @@ ALTER TABLE site_config ADD COLUMN IF NOT EXISTS aviso_topo     VARCHAR(120) NOT
 ALTER TABLE site_config ADD COLUMN IF NOT EXISTS pix_discount_percent     NUMERIC(5,2) NOT NULL DEFAULT 5;
 ALTER TABLE site_config ADD COLUMN IF NOT EXISTS max_installments         INTEGER      NOT NULL DEFAULT 12;
 ALTER TABLE site_config ADD COLUMN IF NOT EXISTS min_installment_in_cents INTEGER      NOT NULL DEFAULT 500;
+-- Comanda pela conta (v1.101.0): trava "só abre na loja" — desligada até o dono marcar o lugar e o raio.
+ALTER TABLE site_config ADD COLUMN IF NOT EXISTS trava_local_ligada      BOOLEAN          NOT NULL DEFAULT FALSE;
+ALTER TABLE site_config ADD COLUMN IF NOT EXISTS loja_latitude           DOUBLE PRECISION NULL;
+ALTER TABLE site_config ADD COLUMN IF NOT EXISTS loja_longitude          DOUBLE PRECISION NULL;
+ALTER TABLE site_config ADD COLUMN IF NOT EXISTS trava_local_raio_metros INTEGER          NOT NULL DEFAULT 300;
 ALTER TABLE product_categories ADD COLUMN IF NOT EXISTS pix_discount_percent NUMERIC(5,2) NULL;
 -- Parcelamento é por item (decidido no cadastro do produto): null = não anuncia.
 ALTER TABLE products ADD COLUMN IF NOT EXISTS max_installments INTEGER NULL;
 -- Desconto do Pix do item; null = herda da categoria / do padrão da loja.
 ALTER TABLE products ADD COLUMN IF NOT EXISTS pix_discount_percent NUMERIC(5,2) NULL;
+
+-- Cartas avulsas como produto (v1.91.0, chave cartas-como-produto): a single é um produto marcado,
+-- reservada pela sacola e paga no Pix como os outros. Fica no Mercado de Cartas, fora de Produtos.
+ALTER TABLE products ADD COLUMN IF NOT EXISTS carta_avulsa   BOOLEAN      NOT NULL DEFAULT FALSE;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS carta_jogo     VARCHAR(40)  NULL;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS carta_condicao VARCHAR(10)  NULL;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS carta_colecao  VARCHAR(120) NULL;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS carta_idioma   VARCHAR(10)  NULL;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS carta_numero   VARCHAR(20)  NULL;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS carta_raridade VARCHAR(40)  NULL;
+-- Banco criado pelo EnsureCreated (CI, instalação nova) tem a coluna NOT NULL sem default; INSERT em SQL que não
+-- cita carta_avulsa (procedures, tests/sql) quebrava com null. O default vale pros dois jeitos de criar o banco.
+ALTER TABLE products ALTER COLUMN carta_avulsa SET DEFAULT FALSE;
+CREATE INDEX IF NOT EXISTS ix_products_carta_avulsa ON products (carta_avulsa) WHERE carta_avulsa;
+
+-- Preço de referência das cartas (v1.92.0, chave preco-referencia-cartas): a carta escolhida no catálogo
+-- (tcgcsv.com = TCGplayer) guarda o produto de lá; o robô "Preço das cartas" lê o mercado todo dia.
+ALTER TABLE products ADD COLUMN IF NOT EXISTS carta_tcg_produto_id   INTEGER       NULL;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS carta_tcg_categoria    INTEGER       NULL;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS carta_tcg_grupo        INTEGER       NULL;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS carta_tcg_variante     VARCHAR(40)   NULL;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS carta_ref_usd          NUMERIC(10,2) NULL;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS carta_ref_centavos     INTEGER       NULL;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS carta_ref_em           TIMESTAMPTZ   NULL;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS carta_preco_automatico BOOLEAN       NOT NULL DEFAULT FALSE;
+ALTER TABLE products ALTER COLUMN carta_preco_automatico SET DEFAULT FALSE;
+
+-- Uma linha por carta por dia (Brasília): mercado em dólar, cotação e referência em reais. Sem FK de propósito.
+CREATE TABLE IF NOT EXISTS carta_preco_historico (
+    id                  UUID          PRIMARY KEY,
+    product_id          UUID          NOT NULL,
+    dia                 TIMESTAMPTZ   NOT NULL,
+    mercado_usd         NUMERIC(10,2) NOT NULL,
+    cotacao             NUMERIC(10,4) NOT NULL,
+    referencia_centavos INTEGER       NOT NULL,
+    criado_em           TIMESTAMPTZ   NOT NULL DEFAULT NOW()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS "IX_carta_preco_historico_product_id_dia" ON carta_preco_historico (product_id, dia);
+
+-- Regra da loja pra sugerir o preço de venda a partir da referência (uma linha só, id = 1)
+CREATE TABLE IF NOT EXISTS carta_regra_preco (
+    id                  INTEGER       PRIMARY KEY,
+    fator_percent       NUMERIC(6,2)  NOT NULL DEFAULT 100,
+    arredondar_centavos INTEGER       NOT NULL DEFAULT 50,
+    minimo_centavos     INTEGER       NOT NULL DEFAULT 100,
+    atualizada_em       TIMESTAMPTZ   NOT NULL DEFAULT NOW()
+);
 
 -- Liga Mensal: lançamentos manuais (jogador + pontos digitados direto pelo admin,
 -- sem precisar cadastrar Championship — pra migrar histórico anotado à mão).
@@ -634,3 +690,287 @@ CREATE TABLE IF NOT EXISTS marcos_operacao (
     quando  TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
     detalhe VARCHAR(500) NULL
 );
+
+
+-- =============================================================================
+-- PROCEDURES, FUNÇÕES E TRIGGERS  (PIM IV, etapa 7 — Programação de Banco de Dados)
+--
+-- Só carimbo de data, auditoria de estoque e funções de RELATÓRIO (somente leitura).
+-- NENHUMA regra de negócio depende deles: se forem removidos o sistema funciona igual
+-- (a aplicação continua gravando updated_at e estoque do mesmo jeito).
+-- Idempotente: CREATE OR REPLACE / IF NOT EXISTS (Postgres 14+; produção usa o 16).
+-- Só existe no Postgres: o SQLite de dev não tem triggers/funções PL/pgSQL, por isso o
+-- sqlite.sql não os cria e os endpoints que os usam respondem 501 no SQLite.
+-- Para desligar tudo: scripts/reverter-procedures-triggers.sql
+-- Testado em tests/sql/procedures-triggers.sql (roda no job de CI com Postgres de verdade).
+-- Restrições CHECK e pr_conferir_integridade ficam no bloco seguinte, no fim deste arquivo.
+-- =============================================================================
+
+-- ── 1) updated_at automático ─────────────────────────────────────────────────
+-- Todo UPDATE numa tabela com a coluna updated_at (timestamptz) carimba a hora do banco.
+CREATE OR REPLACE FUNCTION fn_carimbar_updated_at()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $fn$
+BEGIN
+    NEW.updated_at := NOW();
+    RETURN NEW;
+END
+$fn$;
+
+DO $do$
+DECLARE
+    tabela text;
+BEGIN
+    FOR tabela IN
+        SELECT c.table_name
+        FROM information_schema.columns c
+        JOIN information_schema.tables t
+          ON t.table_schema = c.table_schema AND t.table_name = c.table_name AND t.table_type = 'BASE TABLE'
+        WHERE c.table_schema = 'public'
+          AND c.column_name = 'updated_at'
+          AND c.data_type = 'timestamp with time zone'
+    LOOP
+        EXECUTE format(
+            'CREATE OR REPLACE TRIGGER %I BEFORE UPDATE ON %I FOR EACH ROW EXECUTE FUNCTION fn_carimbar_updated_at()',
+            'trg_' || tabela || '_updated_at', tabela);
+    END LOOP;
+END
+$do$;
+
+-- ── 2) Auditoria de estoque ──────────────────────────────────────────────────
+-- Toda mudança de stock_quantity (venda, reserva, ajuste, devolução) vira uma linha com o antes e o depois.
+-- Sem FK de propósito: o histórico sobrevive à exclusão do produto.
+CREATE TABLE IF NOT EXISTS estoque_movimentos (
+    id             BIGINT       GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    product_id     UUID         NOT NULL,
+    variant_id     UUID         NULL,
+    estoque_antes  INTEGER      NOT NULL,
+    estoque_depois INTEGER      NOT NULL,
+    delta          INTEGER      GENERATED ALWAYS AS (estoque_depois - estoque_antes) STORED,
+    origem         VARCHAR(20)  NOT NULL,
+    quando         TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS ix_estoque_movimentos_produto ON estoque_movimentos (product_id, quando DESC);
+CREATE INDEX IF NOT EXISTS ix_estoque_movimentos_quando  ON estoque_movimentos (quando);
+
+CREATE OR REPLACE FUNCTION fn_auditar_estoque()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $fn$
+BEGIN
+    IF TG_TABLE_NAME = 'products' THEN
+        INSERT INTO estoque_movimentos (product_id, variant_id, estoque_antes, estoque_depois, origem)
+        VALUES (NEW.id, NULL, OLD.stock_quantity, NEW.stock_quantity, 'products');
+    ELSE
+        INSERT INTO estoque_movimentos (product_id, variant_id, estoque_antes, estoque_depois, origem)
+        VALUES (NEW.product_id, NEW.id, OLD.stock_quantity, NEW.stock_quantity, 'product_variants');
+    END IF;
+    RETURN NULL;
+END
+$fn$;
+
+CREATE OR REPLACE TRIGGER trg_products_auditar_estoque
+    AFTER UPDATE OF stock_quantity ON products
+    FOR EACH ROW
+    WHEN (OLD.stock_quantity IS DISTINCT FROM NEW.stock_quantity)
+    EXECUTE FUNCTION fn_auditar_estoque();
+
+CREATE OR REPLACE TRIGGER trg_product_variants_auditar_estoque
+    AFTER UPDATE OF stock_quantity ON product_variants
+    FOR EACH ROW
+    WHEN (OLD.stock_quantity IS DISTINCT FROM NEW.stock_quantity)
+    EXECUTE FUNCTION fn_auditar_estoque();
+
+-- ── 3) Funções de relatório (somente leitura) ────────────────────────────────
+
+-- Produtos ativos no mínimo ou abaixo (mesma regra de Product.IsLowStock), do mais urgente ao menos.
+CREATE OR REPLACE FUNCTION fn_estoque_baixo()
+RETURNS TABLE (product_id uuid, nome varchar, categoria varchar, estoque integer, minimo integer, faltam integer)
+LANGUAGE sql
+STABLE
+AS $fn$
+    SELECT p.id, p.name, p.category, p.stock_quantity, p.minimum_stock,
+           GREATEST(p.minimum_stock - p.stock_quantity, 0)
+    FROM products p
+    WHERE p.is_active AND p.stock_quantity <= p.minimum_stock
+    ORDER BY (p.stock_quantity - p.minimum_stock), p.name
+$fn$;
+
+-- Fechamento das comandas de um dia (calendário de Brasília), por forma de pagamento.
+-- Mesma regra do Financeiro: só status 'Fechada' (estornada fica de fora) e, numa comanda dividida,
+-- a 1ª forma recebe total - 2º pagamento e a 2ª recebe o valor dela.
+CREATE OR REPLACE FUNCTION fn_fechamento_comandas(p_dia date)
+RETURNS TABLE (forma_pagamento text, comandas integer, total_centavos bigint)
+LANGUAGE sql
+STABLE
+AS $fn$
+    WITH dia AS (
+        SELECT c.id, c.payment_method, c.second_payment_method,
+               c.total_in_cents, c.second_payment_amount_in_cents
+        FROM comandas c
+        WHERE c.status = 'Fechada'
+          AND c.estornada_em IS NULL
+          AND c.closed_at IS NOT NULL
+          AND (c.closed_at AT TIME ZONE 'America/Sao_Paulo')::date = p_dia
+    ), partes AS (
+        SELECT d.id, COALESCE(d.payment_method, '(sem forma)') AS forma,
+               (d.total_in_cents - d.second_payment_amount_in_cents)::bigint AS valor
+        FROM dia d
+        UNION ALL
+        SELECT d.id, d.second_payment_method, d.second_payment_amount_in_cents::bigint
+        FROM dia d
+        WHERE d.second_payment_method IS NOT NULL AND d.second_payment_amount_in_cents > 0
+    )
+    SELECT forma::text, COUNT(DISTINCT id)::integer, SUM(valor)::bigint
+    FROM partes
+    GROUP BY forma
+    ORDER BY SUM(valor) DESC, forma
+$fn$;
+
+-- Crediários em aberto com saldo, vencimento e se já venceu. p_user_id NULL = todos os clientes.
+CREATE OR REPLACE FUNCTION fn_saldo_crediario(p_user_id uuid DEFAULT NULL)
+RETURNS TABLE (crediario_id uuid, user_id uuid, cliente varchar, valor_centavos integer,
+               pago_centavos integer, saldo_centavos integer, vencimento timestamptz, vencido boolean)
+LANGUAGE sql
+STABLE
+AS $fn$
+    SELECT c.id, c.user_id, u.name, c.valor_em_centavos, c.valor_pago_em_centavos,
+           c.valor_em_centavos - c.valor_pago_em_centavos,
+           c.data_vencimento, c.data_vencimento < NOW()
+    FROM crediarios c
+    JOIN users u ON u.id = c.user_id
+    WHERE c.status = 'Aberto'
+      AND (p_user_id IS NULL OR c.user_id = p_user_id)
+    ORDER BY c.data_vencimento, u.name
+$fn$;
+
+-- ── 4) Procedure de manutenção ───────────────────────────────────────────────
+-- Apaga sessões de login mortas (expiradas ou revogadas há mais de p_dias_sessoes dias) e movimentos de
+-- estoque com mais de p_dias_movimentos dias. Grava o resultado em marcos_operacao ('manutencao-banco').
+CREATE OR REPLACE PROCEDURE pr_manutencao_banco(p_dias_sessoes integer DEFAULT 30, p_dias_movimentos integer DEFAULT 365)
+LANGUAGE plpgsql
+AS $pr$
+DECLARE
+    v_sessoes    integer;
+    v_movimentos integer;
+BEGIN
+    IF p_dias_sessoes < 1 OR p_dias_movimentos < 30 THEN
+        RAISE EXCEPTION 'Prazos inválidos: sessões >= 1 dia e movimentos >= 30 dias (recebi % e %)', p_dias_sessoes, p_dias_movimentos;
+    END IF;
+
+    DELETE FROM user_sessions
+    WHERE expires_at < NOW() - make_interval(days => p_dias_sessoes)
+       OR (revoked_at IS NOT NULL AND revoked_at < NOW() - make_interval(days => p_dias_sessoes));
+    GET DIAGNOSTICS v_sessoes = ROW_COUNT;
+
+    DELETE FROM estoque_movimentos WHERE quando < NOW() - make_interval(days => p_dias_movimentos);
+    GET DIAGNOSTICS v_movimentos = ROW_COUNT;
+
+    INSERT INTO marcos_operacao (chave, quando, detalhe)
+    VALUES ('manutencao-banco', NOW(),
+            format('sessões removidas: %s; movimentos de estoque removidos: %s', v_sessoes, v_movimentos))
+    ON CONFLICT (chave) DO UPDATE SET quando = EXCLUDED.quando, detalhe = EXCLUDED.detalhe;
+END
+$pr$;
+
+
+-- =============================================================================
+-- RESTRIÇÕES CHECK E CONFERÊNCIA DE INTEGRIDADE  (PIM IV, etapa 7)
+-- NOT VALID: vale para INSERT/UPDATE daqui em diante e não relê as linhas antigas, então não
+-- impede o startup. Linha antiga fora da regra aparece em pr_conferir_integridade().
+-- Estoque e valor de lançamento ficam de fora de propósito: a aplicação pode gerar esses casos.
+-- Status listados = enums ComandaStatus, CrediariosStatus, ChampionshipStatus e StatusRodada.
+-- Para desligar: scripts/reverter-procedures-triggers.sql
+-- =============================================================================
+DO $do$
+DECLARE
+    r record;
+BEGIN
+    FOR r IN
+        SELECT * FROM (VALUES
+            ('comanda_items',        'chk_comanda_items_quantidade',  'quantity > 0'),
+            ('comanda_items',        'chk_comanda_items_valores',     'unit_price_in_cents >= 0 AND subtotal_in_cents >= 0'),
+            ('comandas',             'chk_comandas_valores',          'discount_in_cents >= 0 AND points_applied >= 0'),
+            ('comandas',             'chk_comandas_status',           'status IN (''Aberta'', ''EmAndamento'', ''Fechada'', ''Cancelada'', ''Estornada'')'),
+            ('crediarios',           'chk_crediarios_valores',        'valor_em_centavos >= 0 AND valor_pago_em_centavos >= 0'),
+            ('crediarios',           'chk_crediarios_status',         'status IN (''Aberto'', ''Pago'')'),
+            ('pagamentos_crediario', 'chk_pagamentos_crediario_valor','valor_em_centavos >= 0'),
+            ('pix_cobrancas',        'chk_pix_cobrancas_valor',       'valor_em_centavos >= 0'),
+            ('products',             'chk_products_precos',           'price_in_cents >= 0 AND cost_price_in_cents >= 0'),
+            ('championships',        'chk_championships_status',      'status IN (''Planejado'', ''Inscricoes'', ''EmAndamento'', ''Finalizado'', ''Cancelado'')'),
+            ('torneio_rodadas',      'chk_torneio_rodadas_status',    'status IN (''Aberta'', ''Fechada'')')
+        ) AS v(tabela, nome, regra)
+    LOOP
+        IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = r.nome AND conrelid = to_regclass(r.tabela)) THEN
+            EXECUTE format('ALTER TABLE %I ADD CONSTRAINT %I CHECK (%s) NOT VALID', r.tabela, r.nome, r.regra);
+        END IF;
+    END LOOP;
+END
+$do$;
+
+-- Só lê os dados: conta referências órfãs nas colunas sem chave estrangeira (histórico e autoria sobrevivem
+-- à exclusão do registro de origem, por isso não têm FK) e linhas antigas fora das regras CHECK.
+-- Grava o resultado em marcos_operacao ('conferencia-integridade').
+CREATE OR REPLACE PROCEDURE pr_conferir_integridade()
+LANGUAGE plpgsql
+AS $pr$
+DECLARE
+    r            record;
+    v_qtd        bigint;
+    v_orfaos     bigint := 0;
+    v_invalidas  bigint := 0;
+    v_detalhes   text[] := ARRAY[]::text[];
+BEGIN
+    FOR r IN
+        SELECT * FROM (VALUES
+            ('announcements',              'created_by_admin_id',    'users'),
+            ('championship_participants',  'deck_id',                'decks'),
+            ('championship_preinscricoes', 'deck_id',                'decks'),
+            ('championships',              'created_by_admin_id',    'users'),
+            ('comanda_items',              'variant_id',             'product_variants'),
+            ('comanda_items',              'added_by_user_id',       'users'),
+            ('comandas',                   'estornada_por_admin_id', 'users'),
+            ('crediario_avisos',           'enviado_por_admin_id',   'users'),
+            ('crediario_lancamentos',      'comanda_id',             'comandas'),
+            ('crediarios',                 'aberto_por_admin_id',    'users'),
+            ('crediarios',                 'pago_por_admin_id',      'users'),
+            ('estoque_movimentos',         'product_id',             'products'),
+            ('estoque_movimentos',         'variant_id',             'product_variants'),
+            ('funcionalidades',            'alterada_por_id',        'users'),
+            ('liga_mensal_manual_entries', 'created_by_admin_id',    'users'),
+            ('pagamentos_crediario',       'admin_id',               'users'),
+            ('perfis',                     'criado_por_admin_id',    'users'),
+            ('pix_cobrancas',              'criado_por_admin_id',    'users'),
+            ('timers',                     'championship_id',        'championships'),
+            ('torneio_partidas',           'deck_a_id',              'decks'),
+            ('torneio_partidas',           'deck_b_id',              'decks'),
+            ('torneio_partidas',           'resolvido_por_admin_id', 'users')
+        ) AS v(tabela, coluna, alvo)
+    LOOP
+        EXECUTE format('SELECT count(*) FROM %I f WHERE f.%I IS NOT NULL AND NOT EXISTS (SELECT 1 FROM %I a WHERE a.id = f.%I)',
+                       r.tabela, r.coluna, r.alvo, r.coluna) INTO v_qtd;
+        IF v_qtd > 0 THEN
+            v_orfaos := v_orfaos + v_qtd;
+            v_detalhes := v_detalhes || format('%s.%s=%s', r.tabela, r.coluna, v_qtd);
+        END IF;
+    END LOOP;
+
+    FOR r IN
+        SELECT c.conrelid::regclass::text AS tabela, c.conname::text AS nome, pg_get_expr(c.conbin, c.conrelid) AS regra
+        FROM pg_constraint c
+        WHERE c.contype = 'c' AND c.connamespace = 'public'::regnamespace AND c.conname LIKE 'chk\_%'
+    LOOP
+        EXECUTE format('SELECT count(*) FROM %s WHERE (%s) IS FALSE', r.tabela, r.regra) INTO v_qtd;
+        IF v_qtd > 0 THEN
+            v_invalidas := v_invalidas + v_qtd;
+            v_detalhes := v_detalhes || format('%s=%s', r.nome, v_qtd);
+        END IF;
+    END LOOP;
+
+    INSERT INTO marcos_operacao (chave, quando, detalhe)
+    VALUES ('conferencia-integridade', NOW(),
+            left(format('referências órfãs: %s; linhas fora das regras: %s; %s', v_orfaos, v_invalidas, array_to_string(v_detalhes, ', ')), 500))
+    ON CONFLICT (chave) DO UPDATE SET quando = EXCLUDED.quando, detalhe = EXCLUDED.detalhe;
+END
+$pr$;

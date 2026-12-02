@@ -1,5 +1,464 @@
 # Changelog — Santuário Nerd
 
+## [v1.105.5] — 2026-12-01
+
+### PDV: "Já pagou por outro Pix" volta a finalizar a venda sem QR
+O Taino lembrou que às vezes o cliente não paga pelo QR: já fez o Pix na chave da loja ou por outro QR. Antes da v1.103.0, a venda no Pix era só confirmar. Com o QR, essa saída só aparecia quando o QR dava erro.
+- **Na tela de pagamento**, com Pix escolhido, aparece o botão **"Já pagou por outro Pix · finalizar sem QR"** embaixo de "Cobrar no Pix". Ele registra a venda na hora, como era antes.
+- **Com o QR já aberto**, o mesmo botão aparece embaixo do código. Ele cancela a cobrança no Inter antes de registrar, para o cliente não pagar duas vezes. Se o Pix do QR tinha acabado de cair, vale a venda dele e nada é registrado em dobro.
+- Vale também para o pagamento dividido (só a parte do Pix) e para Pix com crediário.
+
+## [v1.105.4] - 2026-12-01
+
+### Segurança: headers de proteção nas páginas do site
+O Taino olhou a resposta do site com `curl -I` e viu que as páginas diziam qual tecnologia rodava (`X-Powered-By: Next.js`) e não mandavam nenhum header de segurança. A API já mandava os dela, mas eles só valem para o que a API responde. As páginas vêm direto do front.
+- **Não anuncia mais a tecnologia:** saiu o `X-Powered-By`.
+- **Headers novos em todas as páginas:** o navegador não tenta adivinhar o tipo de arquivo (`nosniff`). O site só pode ser aberto dentro de uma moldura da própria loja (`X-Frame-Options`), contra golpe de clique por cima. Links para fora levam só o domínio, nunca o caminho da página (`Referrer-Policy`). Sempre HTTPS por 1 ano (`Strict-Transport-Security`).
+- **Câmera e localização só para o próprio site** (`Permissions-Policy`): o leitor de código de barras do PDV e do estoque e a trava de local da comanda continuam funcionando. Microfone, pagamento pelo navegador e USB ficam desligados.
+- **Ficou para depois:** a política de conteúdo (CSP) das páginas. Ela precisa ser testada antes em modo só-aviso, por causa do QR do Pix, das fontes e das fotos das cartas.
+- Nada muda na tela.
+
+## [v1.105.3] — 2026-12-01
+
+### Relatório de clientes (PDF): o gasto soma todas as compras do cliente
+O Maikon viu que o relatório de clientes não somava todas as compras: só o Paulo parecia certo, e os outros clientes mostravam a compra mais recente na data, mas não no gasto.
+- **O que acontecia:** o PDF somava só **comandas**. Compra no balcão (PDV) com o cliente escolhido, pedido do site e pré-venda ficavam de fora do gasto, mas entravam na "última compra". Por isso a data aparecia certa e o valor não. Quem compra quase só em comanda, como o Paulo, já aparecia certo.
+- **Agora** o gasto soma comanda, balcão, pedidos do site e pré-venda já pagos. O PDF mostra quanto veio de cada um (colunas e cartões **Comandas, Balcão, Site e Pré-venda**), e as quatro somam o Gasto Total.
+- **Continua de fora:** estornos e venda de balcão feita sem escolher o cliente (não tem a quem somar).
+- Em **Análises de Clientes** e no **Top Clientes** do painel, a caixa "Incluir vendas do caixa" passa a se chamar "Incluir balcão (PDV), site e pré-venda", que é o que ela sempre somou.
+
+### Ficha do cliente e área do cliente
+- **Ficha do cliente (Clientes → Ver Histórico):** embaixo do Total Gasto aparece quanto veio de Comandas, Balcão, Site e Pré-venda, igual ao relatório. A aba "Caixa (PDV)" virou **"Balcão e site"**, e cada compra mostra se foi no balcão, pelo site ou pré-venda.
+- **Ficha do cliente:** a lista de comandas parava nas 50 primeiras sem avisar. Agora o número da aba é o total de comandas, e um botão "Carregar mais" traz as outras.
+- **Área do cliente (Minha Conta):** o histórico mostrava só as **20 últimas comandas**, enquanto as compras de balcão e do site vinham todas. Quem vem muito à loja via as comandas antigas sumirem, e o "Gasto no Mês" podia ficar sem algumas. Agora vêm todas.
+
+## [v1.105.2] — 2026-12-01
+
+### Relatório financeiro (PDF): pedidos do site e pré-venda aparecem na origem da receita
+O Taino percebeu no relatório de novembro que a tabela "Origem da Receita" não fechava com a Receita Total: só tinha Comandas e Venda Avulsa (R$ 63.226,31 de R$ 91.115,83).
+- **A Receita Total já estava certa:** ela sempre somou os pedidos do site e a pré-venda. Só o PDF não mostrava essas duas linhas.
+- **Origem da Receita** agora lista Comandas, Venda Avulsa (Balcão), Pedidos do Site e Pré-venda (Site), e as porcentagens somam 100%.
+- **No detalhe por forma de pagamento**, venda do site e de pré-venda aparecem como "Site" e "Pré-venda", e não mais como "Balcão".
+
+## [v1.105.0] — 2026-12-01
+
+### Restrições CHECK e conferência de integridade no PostgreSQL (PIM IV, etapa 7)
+- **Novo (banco):** 11 restrições CHECK para valores não negativos, quantidade de item e status de comanda, crediário, campeonato e rodada; valem para gravações novas e não relêem linhas antigas (`NOT VALID`)
+- **Novo (banco):** procedure `pr_conferir_integridade` conta referências órfãs e linhas antigas fora das regras, sem alterar dados de negócio
+- **Novo (API):** `POST /api/relatorios/banco/conferencia-integridade`, só do dono
+- Volta: `scripts/reverter-procedures-triggers.sql`
+
+## [v1.104.1] — 2026-12-01
+
+### Segurança: ativar conta pelo CPF
+- **Corrigido (segurança):** o primeiro acesso pelo site ("Comprou na loja? Ative sua conta") passa a pedir também o **WhatsApp do cadastro**, como o QR Code da mesa já fazia. Só o CPF não basta mais
+- A ativação só vale pra conta de cliente que ainda não tem senha nem Google; conta já ativada continua entrando só com e-mail e senha
+- Errar o WhatsApp conta como senha errada: depois de 5 tentativas a conta trava por um tempo
+- A busca mostra só o primeiro nome e dá a mesma resposta pra CPF que não existe e dado que não bate
+
+## [v1.104.0] - 2026-11-30
+
+### Liga: ponto de participação para todos e desempate novo
+Pedido do Maikon. O ponto de participação só ia para quem ficava fora do Top 4: quem fazia 1º, 2º, 3º ou 4º lugar não ganhava o ponto de ter jogado.
+- **Ponto de participação para todos:** cada etapa jogada vale 1 ponto, somado à colocação. A tabela fica 1º = 11, 2º = 8, 3º = 6, 4º = 4 e os demais = 1.
+- **Vale desde novembro de 2026:** o ranking é somado na hora a partir das colocações gravadas, então novembro já aparece corrigido. Os meses antes disso ficam como foram premiados.
+- **Desempate (regra do Maikon, só com o que aconteceu no mês):** com pontos iguais, fica na frente quem **jogou mais etapas**. Se empatar também, quem **venceu mais etapas** (1º lugar na etapa inteira). Se empatar em tudo, os dois dividem a posição. Antes, depois das etapas jogadas o empate era decidido pela ordem alfabética do nome.
+- **Novembro:** Samuel (1º, 3º, 3º e 4º) e Lucas Cabral (1º, 1º, 4º e uma etapa fora do Top 4) ficam com 27 pontos cada, os dois com 4 etapas. O Cabral venceu 2 etapas e o Samuel 1, então o Cabral fica em 1º e o Samuel em 2º.
+- **No painel**, a prévia "+X pts na Liga" ao lançar colocações já usa a tabela nova. Se dois jogadores dividirem o topo, o cartão "Líder da Liga" mostra os dois.
+- **Com volta:** chave "Liga: ponto de participação pra todos". Desligada, a pontuação antiga volta em todos os meses (o desempate continua o mesmo).
+
+## [v1.103.0] - 2026-11-30
+
+### PDV: QR Code do Pix na hora de cobrar
+Pedido do Maikon: o PDV gerar o QR do Pix. Até aqui só a comanda gerava. No PDV, "Confirmar venda · Pix" registrava a venda direto, e o cliente pagava na chave da loja sem o sistema conferir.
+- **Cobrar no Pix:** com Pix na forma de pagamento, o botão vira **Cobrar no Pix** e abre o QR Code do Inter, com o copia-e-cola embaixo.
+- **Valor certo:** o QR cobra exatamente o que a venda vai gravar. Entram o preço de balcão, a promoção, o preço do tamanho/cor e o desconto. No pagamento dividido, o QR cobra só a parte do Pix, e o resto é recebido no balcão.
+- **A venda só entra quando o Pix cai:** a tela confere sozinha a cada 5 segundos. Quando o Pix cai, a venda é registrada e aparece o recibo. Se a tela fechar antes, o robô do Pix registra a venda quando o pagamento chegar.
+- **Fechou o QR sem receber:** a cobrança é cancelada no banco e a venda continua montada no PDV. Se o cliente pagou nesse meio-tempo, a venda entra normalmente.
+- **Plano B:** se o Inter não responder, ou se o Pix cair e a venda não entrar (ex.: o estoque acabou nesse meio-tempo), aparece **Registrar a venda sem QR**, que é o jeito de antes. O Vigia avisa se algum Pix do PDV foi pago e a venda não entrou.
+- **Com volta:** chave "PDV: QR Code do Pix na hora de cobrar". Desligada, o Pix volta a registrar a venda na hora, sem QR.
+
+## [v1.102.0] - 2026-11-25
+
+### Mercado de Cartas: cadastro da carta em telas próprias
+A janela de "Nova carta" não cabia na tela: a lista de coleções, o cabeçalho e o formulário passavam da altura, e não dava para escolher a carta nem fechar a janela. Agora o cadastro segue o jeito das comandas do Painel Geral, em duas etapas.
+- **1. Escolher a carta:** "Nova carta" abre uma tela própria. Escolha o jogo, procure a coleção (nome ou sigla) e toque na carta. A lista usa a altura da tela e, no computador, mostra mais cartas por linha. Não achou? **Cadastrar à mão** leva direto ao cadastro.
+- **2. Cadastro:** a carta escolhida já vem com nome, coleção, número, raridade, foto e preço de referência. Falta conferir estado, idioma, quantidade e preço. Continuam iguais: "Ver na Liga", referência do TCGplayer com o dólar do dia, sugestão pela regra da loja, "Ajustar o preço sozinho", foto e "uma linha por carta, cópias iguais viram quantidade".
+- **Editar** abre direto a tela do cadastro, com "Buscar no catálogo" dentro dela para ligar ou trocar a carta.
+- **No celular**, os botões ficam presos no pé da tela, como na comanda.
+- **Com volta:** chave "Mercado de Cartas: cadastro da carta em telas próprias". Desligada, Nova carta e Editar voltam a abrir a janela de antes.
+
+## [v1.101.1] - 2026-11-25
+
+### Comanda no topo da conta do cliente
+Na v1.101.0 o botão "Abrir minha comanda" ficava no fim da tela inicial da conta, abaixo dos campeonatos. E quem entrava sem comanda aberta caía em "Minha Conta", que não tinha o botão: era preciso ir e voltar por outra tela para achar.
+- **Entrar leva sempre ao início da conta.** Antes, sem comanda aberta, levava para "Minha Conta".
+- **Comanda é o primeiro cartão do início.**
+  - Sem comanda: aparece o botão **Abrir minha comanda**.
+  - Com comanda: aparece o resumo (mesa, itens, total). Tocar nele leva direto à comanda e ao cardápio.
+- **"Minha Conta" também tem o botão** quando não há comanda aberta. Depois de abrir, a tela vai direto para a comanda.
+
+## [v1.101.0] - 2026-11-25
+
+### Comanda: o cliente abre pela própria conta
+Pedido do Maikon: abrir a comanda sem ler o QR Code da mesa.
+- **Abrir minha comanda:** na conta do cliente, quando não há comanda aberta, aparece o botão. A comanda abre sem mesa. O cliente pede os itens como já faz, e ela aparece no Painel Geral com o nome dele. Se já tiver uma aberta, o botão só mostra ela.
+- **Trava "Só abre na loja" (opcional, começa desligada):** em Configurações → Comanda pela conta, o dono marca onde a loja fica ("Usar minha localização", de dentro da loja) e escolhe o raio (100 m a 1 km). Ligada, o celular pede a localização e só abre dentro do raio. Como o GPS dentro de prédio erra, um pouco da imprecisão é perdoada. É um freio pra quem está em casa, não um cadeado: GPS falso passa.
+- **Localização:** a posição só é usada pra medir a distância na hora. Não é gravada e não aparece no site público.
+- **QR Code da mesa** continua igual.
+- **Com volta:** chave "Comanda: cliente abre pela própria conta". Desligada, a comanda volta a abrir só pelo QR Code ou pelo painel.
+
+## [v1.100.1] - 2026-11-24
+
+### Erros de tela: menos alarme falso, e a página se recupera sozinha
+Passeio pelos 15 erros de tela abertos em Alertas do sistema (10 a 23/11).
+- **Página aberta antes de um deploy:** quem estava com o site aberto durante uma atualização podia ver "Algo deu errado" ao trocar de tela ("Loading chunk … failed", "… is not a function" em `/`, `/produtos` e `/admin/estoque`). Agora a página recarrega sozinha uma vez e já abre na versão nova. Se o erro voltar logo depois, aí sim vira alerta.
+- **Tradutor do Chrome:** em celulares com o sistema em outra língua, o Chrome traduzia a página e o React se perdia ("insertBefore… not a child of this node" em `/cadastro` e `/produtos`). O site agora avisa o navegador que não é pra traduzir.
+- **Fora da conta do site:** não viram mais alerta o script do navegador interno do Instagram/Facebook ("Java object is gone"), o tempo real cortado no meio da conexão, que religa sozinho ("Handshake was canceled", 20 dos alertas), o robô do Outlook que abre os links e envios que não vêm de navegador (curl). O filtro vale no site e no servidor, pra celulares com a página antiga em cache.
+
+## [v1.100.0] - 2026-11-24
+
+### Campeonato: a loja fica sabendo de inscrição nova
+- **Inscrição nova:** quando um jogador se inscreve sozinho pelo site num campeonato grátis, os admins e os operadores com a permissão Campeonatos recebem no sininho e no celular "Inscrição nova: nome", com o campeonato, o número do jogador e quantas vagas já foram (ex.: "5 de 16 vagas").
+- **Inscrição paga:** quando o Pix da inscrição cai, chega "Inscrição paga: nome" com o valor pago. Vale também pra cobrança feita pela loja.
+- **Sem barulho:** vaga só segurada esperando o Pix não avisa (muitas vencem sem pagar), e inscrição que a própria loja faz no grátis também não. Clicar no aviso abre a lista de participantes do campeonato. Cada tipo pode ser ignorado no sininho.
+- **Com volta:** chave "Campeonato: a loja é avisada de inscrição nova". Desligada, volta como era.
+
+### Passeio de visual e celular
+- **Campeonatos (painel):** a tela buscava a lista duas vezes ao abrir e, na segunda, trocava os cards pelo "carregando" (um card aberto fechava sozinho). Agora busca uma vez, e recarregar (busca, mudança de status) mantém os cards na tela.
+- **Configurações (cliente):** no celular, os interruptores com descrição em duas linhas ("E-mails de campeonato", "E-mails de compra") ficavam espremidos, com a bolinha pra fora do trilho.
+- **Conferido sem problema** em celular (375px) e notebook pequeno (1024px): as 30 telas do painel, a loja, a área do cliente (conta, compras, Mercado de Cartas, campeonatos, sacola, configurações) e as páginas de entrada e legais. Nenhuma tela rola pro lado.
+
+## [v1.99.0] - 2026-11-24
+
+### Comprovante de compra pro cliente
+- **Por e-mail:** toda compra no nome de um cliente cadastrado manda o comprovante com os itens, o desconto, os pontos usados, o total, a forma de pagamento (as duas, se foi dividido) e um código da compra. Vale pra comanda fechada, venda no Frente de Caixa com cliente e pedido do site pago (Pix, pagamento registrado ou entregue no balcão). O e-mail sai em segundo plano: fechar a comanda e vender no caixa não ficam esperando.
+- **Na conta:** em Minha conta → Compras, cada compra aberta ganha o botão "Comprovante", pronto pra imprimir ou salvar em PDF. Compra estornada não tem comprovante.
+- **O cliente escolhe:** "E-mails de compra" em Configurações liga e desliga.
+- **Com volta:** chave "Comprovante de compra pro cliente". Desligada, nenhum e-mail de compra sai e o botão some.
+
+## [v1.98.0] - 2026-11-24
+
+### Campeonato: comprovante de inscrição e cobrança por e-mail
+- **Comprovante por e-mail:** quando a vaga fica garantida (Pix pago ou campeonato grátis), o jogador recebe o comprovante com campeonato, data, número do jogador, valor, forma e data do pagamento e um código da inscrição. Datas no horário de Brasília e com o nome da loja.
+- **Botão "Comprovante"** em Meus Campeonatos: abre o comprovante pronto pra imprimir ou salvar em PDF, pra mostrar no dia.
+- **Cobrança por e-mail:** quando a loja inscreve ou cobra o jogador, ele recebe um e-mail com o botão "Pagar inscrição", que abre a conta dele já com o Pix na tela, e o horário até quando a vaga fica guardada. Por segurança, o código Pix não vai no e-mail.
+- **O jogador escolhe:** "E-mails de campeonato" em Configurações liga e desliga esses e-mails.
+- **Com volta:** chave "Campeonato: comprovante de inscrição e cobrança por e-mail". Desligada, nenhum e-mail de inscrição sai e o botão some.
+
+## [v1.97.0] - 2026-11-24
+
+### O cliente fica sabendo do pedido
+- **Pagamento confirmado:** quando o Pix do pedido (cartas do Mercado ou produtos) cai, o cliente recebe no sininho e no celular "Pagamento confirmado ✅ — é só retirar na loja", mesmo com a tela do Pix fechada.
+- **Pagamento registrado pela loja:** quando a loja lança um pagamento feito por fora, o cliente também é avisado.
+- **Pedido cancelado pela loja:** o cliente recebe "Pedido cancelado" com o que foi cancelado. Se já tinha pago, o aviso diz que a loja vai combinar a devolução do valor. Quem é tirado da fila de espera também fica sabendo. Quando é o próprio cliente que cancela, não chega aviso.
+- **Com volta:** chave "Avisos do pedido pro cliente". Desligada, volta como era (o cliente só era avisado quando a loja registrava o pedido pra ele).
+
+## [v1.96.1] - 2026-11-24
+
+### Comanda: produto com tamanho/cor volta pro tamanho certo
+- **Cancelar a comanda, tirar um item ou diminuir a quantidade** devolvia a peça ao total do produto, e não ao tamanho/cor escolhido: a "Camiseta P" ficava com estoque a menos e o produto com estoque a mais. Agora volta pro tamanho. Aumentar a quantidade também tira do tamanho.
+- Produto sem tamanho/cor já voltava certo e continua igual. O estorno de comanda fechada já fazia certo.
+- Só acontecia com item lançado pelo cliente na comanda da mesa, que é onde dá pra escolher o tamanho.
+
+## [v1.96.0] - 2026-11-24
+
+### Comandas do Painel Geral: adicionar itens e fechar em duas telas
+- **Adicionar itens** abre o catálogo com fotos, estoque e busca por nome ou código de barras. A tela continua aberta após cada adição, com os itens e o total atualizados.
+- **Fechar** abre uma tela com resumo, desconto e formas de pagamento. **Voltar aos itens** permite continuar a mesma comanda.
+- A chave **Comandas: telas de itens e fechamento** permite voltar às janelas anteriores.
+
+### Comanda e PDV com a mesma cara
+- **Mesma tela:** as telas da comanda ganharam o painel com as etapas (1 Itens, 2 Fechamento) e a barra de ações embaixo, iguais à Nova venda do PDV.
+- **Mesmo catálogo:** busca, câmera, categoria em lista (a subcategoria logo abaixo da categoria-pai) e os mesmos cards nas duas. O PDV ganhou a **câmera** pra ler código de barras.
+- **Cards mais baixos:** a foto tem altura fixa (inteira, sem corte) e o preço fica ao lado do "Adicionar". No computador cabem duas fileiras de produtos em vez de uma.
+- **Botão de pagar sempre à vista no celular:** o total e o botão de avançar ("Ir para pagamento", "Ir para fechamento", "Confirmar") ficam presos no pé da tela. A mão do Libras e o assistente sobem pra não cobrir.
+- **Pix já marcado** no fechamento da comanda, com as formas na mesma ordem do PDV. **Dividir pagamento** virou um botão de liga/desliga nas duas.
+
+### PDV: nova venda dentro do painel
+- Catálogo com fotos maiores e inteiras, estoque, busca por código de barras e seletor de categorias. No computador, carrinho e catálogo aparecem lado a lado em telas largas.
+- No celular, o caixa alterna entre produtos e carrinho, com o total junto do botão de pagamento. Na hora de pagar, o botão **Produtos** volta ao catálogo.
+- A venda começa no catálogo e permite identificar o cliente antes de confirmar. O rascunho continua disponível ao voltar ao PDV.
+- A chave **PDV: venda em tela responsiva** permite voltar à janela de venda anterior.
+
+## [v1.95.1] — 2026-11-23
+
+### Buscar no catálogo: fotos, coleções grandes e coleções sem carta
+- **Foto que não carrega:** quando a foto do TCGplayer falha, o quadro mantém o tamanho da carta, tenta a foto menor e, se não vier, mostra um ícone — antes ele encolhia e desmontava a grade
+- **Coleção grande:** a lista mostra 60 cartas por vez com "Mostrando 60 de 159" e o botão "Mostrar mais" (antes passava das 60 só buscando)
+- **Coleção que ainda vai sair:** aparece com "sai 29/01/2027" na lista; aberta, explica que o catálogo ainda só tem os lacrados
+- **Coleção sem carta avulsa** (deck pronto, kit de evento): explica em vez de só "Nenhuma carta"
+
+## [v1.95.0] — 2026-11-23
+
+### Preço de referência em reais, com o dólar de agora
+- **Reais primeiro em todo lugar:** no "Buscar no catálogo" (cartas e lacrados), no cadastro da carta, na lista do Mercado de Cartas do painel e na gaveta do Estoque, o valor em reais vem em destaque e o dólar fica ao lado, menor
+- **Dólar de agora, não o do último dia útil:** a conversão usa o dólar comercial (lido no máximo a cada 10 minutos) em vez da PTAX do Banco Central, que só muda em dia útil. Ex.: segunda de manhã a PTAX ainda era a de sexta (R$ 5,8889) e o mercado estava em R$ 5,975
+- **Com a hora:** a tela diz qual dólar usou ("dólar R$ 5,975 · mercado às 09:30")
+- **Convertido ao vivo:** o preço em dólar do catálogo é lido uma vez por dia (é quando o TCGplayer publica); a referência em reais acompanha o dólar ao longo do dia. O ajuste automático do preço de venda continua uma vez por dia (17h30), pra o preço não mudar com o cliente com a carta na sacola
+- **Se o mercado não responder:** usa a PTAX oficial e avisa na tela; nunca um número inventado
+- **Com volta:** chave "Preço de referência em reais com o dólar de agora". Desligada, volta a converter pela PTAX
+
+## [v1.94.0] — 2026-11-23
+
+### Preço de referência também nos produtos do Estoque (boosters, boxes, decks)
+- **Ligar ao catálogo:** na gaveta "Detalhes do Produto" do Estoque, o bloco "Preço de referência" escolhe jogo → coleção → produto lacrado (Booster Box, Elite Trainer Box, Booster Bundle, deck, blister...) no mesmo catálogo das cartas avulsas (TCGplayer)
+- **O que a gaveta mostra:** o preço de mercado lá fora em dólar × o dólar do dia = a referência em reais, a variação de 7 e 30 dias, quanto o seu preço está acima ou abaixo dela e a sugestão pela regra da loja, com o botão "Usar"
+- **Atualiza todo dia:** o robô "Preço das cartas" lê esses produtos junto com as cartas. Só muda o preço de venda sozinho no produto marcado com "Ajustar o preço sozinho"
+- **Seguro:** a ligação é salva à parte — editar o produto no Estoque (inclusive pela busca por código de barras) não apaga a ligação nem a referência
+- **Com volta:** chave "Preço de referência também nos produtos do Estoque" em Mudanças com volta. Desligada, some o bloco da gaveta e o robô volta a ler só as cartas avulsas
+
+## [v1.93.1] — 2026-11-23
+
+### Painel: gaveta e janelas sem o fim cortado
+- **Detalhes do Produto (Estoque):** a gaveta descia 16–24px e o fim dela ficava fora da tela — a "Fila de espera" aparecia cortada embaixo. Agora ela ocupa a tela certinho e o último quadro rola até acima dos botões flutuantes (assistente e VLibras), que cobriam o "0 pessoas"
+- **Em todo o painel:** a mesma causa (a margem entre blocos da tela pegando também nas janelas por cima dela) foi corrigida de uma vez pra todas as gavetas, janelas e fundos escuros
+
+## [v1.93.0] — 2026-11-23
+
+### Home: torneios e pontos lá em cima
+- **Próximos Torneios e Ganhe pontos sobem:** na página inicial, os torneios (com o calendário dos dias) e os pontos vêm logo depois da agenda "Campeonatos & eventos", antes das vitrines de produto. O cliente vê os dias e os pontos sem descer a página toda (no computador, os torneios saem de ~4.700px pra ~1.000px do topo)
+- **Com volta:** chave "Home: torneios e pontos lá em cima" em Mudanças com volta. Desligada, volta a ordem anterior (produtos primeiro, torneios e pontos no fim)
+
+## [v1.92.0] — 2026-11-19
+
+### Preço de referência das cartas: catálogo de todos os jogos e preço de mercado todo dia
+- **Buscar no catálogo:** no cadastro da carta (Mercado de Cartas → Nova carta), escolha jogo → coleção → carta e o sistema preenche nome, coleção, número, raridade e foto. Funciona pra Pokémon (inclusive japonesa), Magic, Yu-Gi-Oh!, One Piece, Riftbound, Dragon Ball e Digimon. A coleção acha pelo nome ou pela sigla impressa na carta (ex.: MEW = 151)
+- **Referência e sugestão:** a carta escolhida mostra o preço de mercado lá fora (TCGplayer, em dólar) × a cotação do dia (Banco Central) e a sugestão de preço pela regra da loja, com o botão "Usar". Carta com mais de um acabamento (Normal, Holo, Reverse) escolhe qual vale
+- **Atualiza sozinho todo dia:** depois das 17h30 o robô "Preço das cartas" lê o preço do dia de todas as cartas ligadas ao catálogo e guarda o histórico. A lista mostra a referência e a variação de 7 e 30 dias. O botão "Atualizar preços" faz isso na hora
+- **Quem decide é a loja:** por padrão o sistema só sugere. Só a carta marcada com "Ajustar o preço sozinho" tem o preço de venda trocado todo dia pela regra (selo AUTO na lista)
+- **Regra de preço:** porcentagem da referência (ex.: 90%), arredondamento pra cima (centavo, R$ 0,50, R$ 1, R$ 5) e preço mínimo
+- **Limites ditos na tela:** o preço é dos EUA, em dólar, de carta em inglês e sem diferença por estado. O mercado brasileiro continua no "Ver na Liga" (a Liga não tem API). Dólar fora do ar: o robô não mexe em nada
+- **Riftbound** entra na lista de jogos do Mercado
+- **Com volta:** chave "Preço de referência das cartas" em Mudanças com volta. Desligada, some o catálogo e a referência, o robô para e nenhum preço muda sozinho
+
+## [v1.91.0] — 2026-11-19
+
+### Mercado de Cartas vende: a carta avulsa vira produto com reserva (pedido do Maikon)
+- **Reserva da carta:** no Mercado de Cartas o cliente toca em "Adicionar", a carta vai pra sacola e ele reserva e paga no Pix (ou na retirada) como qualquer produto. O estoque baixa sozinho e a carta também sai no Frente de Caixa
+- **Cadastro de carta no painel:** Marketplace → "Nova carta" com foto, nome, jogo, idioma, estado (NM/LP/MP/HP/DMG), quantidade, coleção, número, raridade e preço. A coleção sugere as que já existem (pro Mercado agrupar certo) e a raridade sugere as do jogo. Cópias iguais entram como quantidade; a lista mostra o que está à venda, as cópias e as esgotadas
+- **Mercado no jeito do catálogo:** o desenho que o Maikon mandou (catálogo do Paulinho), no fundo branco do site — abas por jogo e por coleção com a contagem, cartas agrupadas por coleção, número · raridade · bandeira do idioma · estado em cada carta, a quantidade no canto da foto, filtros de raridade e idioma, ordem por numeração, preço, raridade ou chegada, galeria ou lista e "Ver na Liga" embaixo da carta. Sem o valor somado das cartas. O endereço guarda a aba (ex.: `/cliente/mercado#pokemon--escarlate-e-violeta-151`), dá pra mandar o link da coleção
+- **"Ver na Liga":** ao lado do preço, abre a busca da carta na Liga do jogo (LigaPokemon, LigaMagic, LigaYugioh, LigaOnePiece...) numa aba nova, pra conferir o menor preço sem digitar o nome de novo
+- **Página da carta:** caminho pelo Mercado, jogo, estado, coleção, número, raridade, idioma e quantas cópias tem; "Você também pode gostar" mostra outras cartas do mesmo jogo
+- **Só no Mercado:** as cartas avulsas não aparecem em Produtos nem na home
+- **Com volta:** chave "Mercado de Cartas vende" em Mudanças com volta. Desligada, o Mercado volta a ser vitrine com "Tenho interesse"
+
+## [v1.90.3] — 2026-11-19
+
+### Mercado de Cartas: mensagem própria quando não tem carta à venda
+- **Mercado vazio:** em vez de "Nenhuma carta encontrada — tente outro nome ou jogo" (que parecia erro pra quem chegou pelo menu), aparece "Ainda não tem carta avulsa à venda" com o botão "Ver produtos da loja". A busca e o filtro de jogo somem enquanto não há o que filtrar
+- **Busca sem resultado:** continua "Nenhuma carta encontrada", agora com o botão "Limpar busca"
+
+## [v1.90.2] — 2026-11-19
+
+### Liguinha no celular: comanda direto, atalho sem piscar e painel sem botão por cima
+- **"Comanda" leva direto à comanda:** o atalho da tela do torneio abria a área do cliente lá no topo, e a comanda ficava embaixo dos pontos e dos campeonatos. Agora a tela já desce até ela
+- **Atalho sem piscar:** enquanto confere se há comanda aberta, o atalho espera em vez de mostrar "Conta" e trocar pra "Comanda" na frente do jogador
+- **Painel sem botão por cima:** no celular, o botão do assistente cobria a última linha das listas (ex.: "Voltar pro torneio" e remover jogador na Central da Liguinha). Toda tela do painel ganhou uma folga no fim pra rolar a lista acima dele
+
+## [v1.90.1] — 2026-11-18
+
+### Produtos: busca em cima, categorias inteiras embaixo (pedido do Maikon)
+- **Busca ao lado do título:** no computador o "Buscar na loja…" sobe pra direita do "Todos os produtos"; no celular fica logo abaixo do título
+- **Categorias numa linha só delas:** antes dividiam a linha com a busca e as últimas ficavam cortadas. No computador quebram em mais de uma linha, sem cortar nenhuma; no celular rolam de lado
+
+## [v1.90.0] — 2026-11-17
+
+### Home no modelo do Maikon: agenda, Mais vendidos e Novidades (chave nova, ligada)
+- **Logo abaixo do topo:** os 3 cartões (Produtos pra jogar, Feito pra comunidade, Uma loja de quem joga) e a agenda **Campeonatos & eventos** (campeonato semanal, liga mensal e torneios especiais). A agenda aparece mesmo sem campeonato marcado, então some aquele bloco branco de "Nenhum evento agendado". Com campeonato marcado, o cartão do semanal mostra o próximo
+- **Categorias só em Produtos:** na home elas apareciam repetidas
+- **Mais vendidos:** os produtos que mais saíram no balcão e nas mesas nos últimos 3 meses (comanda estornada ou venda cancelada não contam). O site recebe só a ordem, nunca quantidade nem valor
+- **Novidades e selo "Novo":** produto cadastrado nos últimos 30 dias ganha o selo verde "Novo" no cartão (na home e em Produtos) e entra em Novidades, os mais novos primeiro
+- **Topo mais baixo:** a arte fica com 390px de altura (antes 448) e o título diminui um pouco
+- **Cores do modelo:** fundo, textos, bordas, amarelo e os 3 azuis do topo seguem a paleta que o Maikon mandou
+- Chave **home-vitrines** em Funcionalidades: desligada, a home volta a ser a da v1.87
+
+## [v1.89.1] — 2026-11-17
+
+### Telas que cabem no celular
+- **Nada mais passa da borda no celular:** Busca de Cartas (a dica com os códigos), Anúncios (o botão de enviar banner), LGPD (os filtros de status), Termos e Privacidade (os botões do topo viram só ícone) e Financeiro (o filtro por origem rola de lado e a régua da meta não sai do cartão)
+- **Classificação da liguinha no celular:** a tabela do painel do torneio usava letra de telão e cortava a coluna de pontos; agora diminui no celular e rola de lado se precisar. O nome do torneio ganhou linha própria (antes os botões espremiam em "Liguin…")
+- **No tablet (menu lateral aberto):** Relatórios ("Gerar PDF"), Alertas (filtros) e Dashboard (busca das comandas) também passavam da borda
+- **Botões flutuantes sem um em cima do outro:** o do assistente sobe um pouco e deixa o canto pra mão do Libras; o "+" do Frente de Caixa virou a pílula "Começar venda" no meio do rodapé, e não fica mais preso no fim da página
+- **Aviso "Alarme sem som" no celular:** vira uma faixa vermelha logo abaixo da barra, e a tela desce pra dar lugar — antes flutuava em cima do logo, do sininho ou do título. No computador continua no alto, no meio
+- **Aba do timer no celular:** parada, fica mais fina e um pouco transparente, pra não esconder a borda das listas
+
+## [v1.89.0] — 2026-11-17
+
+### Sininho com botão direito e pesquisa no menu
+- **Botão direito num aviso do sininho** (ou o "⋯" no celular): **Ir até**, **Marcar como lida**, **Ignorar este tipo** e **Excluir**
+- **Ignorar este tipo:** silencia avisos daquele tipo (ex.: todos de "Fila de espera") pra você. Eles continuam na lista, mas chegam já lidos, sem aviso no canto da tela e sem notificação do Windows/celular — vale pra todo aviso, inclusive o resumo do crediário. O aviso no canto também tem "Ignorar este tipo". Pra voltar a ser avisado, clique no tipo em "Ignorados", no fim da lista
+- **Pesquisa no menu:** campo "Procurar no menu…" no topo (atalho **Ctrl+K** ou **/**). Enquanto você digita, aparecem só as telas que combinam, de todos os grupos, e entende apelidos ("fiado" acha Crediário, "pdv" acha Frente de Caixa, "pedido" acha Pré-vendas). Setas escolhem, Enter abre, Esc limpa. Com o menu recolhido, a lupa abre o menu já na pesquisa
+- **Grupo da tela atual fecha também:** antes o grupo da tela aberta ficava preso aberto; agora fecha no título como os outros (fica um pontinho branco nele) e abre sozinho quando você entra numa tela de outro grupo
+
+## [v1.88.0] — 2026-11-17
+
+### Menu do painel mais prático e avisos de pedido pra equipe (duas chaves novas, ligadas)
+- **Menu com rolagem própria:** no computador o menu lateral fica preso na altura da tela e rola sozinho, com uma barra fina — antes ele esticava a página e o Sair ficava lá embaixo
+- **Grupos que abrem e fecham** (chave `menu-lateral-enxuto`): Catálogo, Clientes, Financeiro, Eventos e os outros abrem no título; fica aberto o "Dia a dia" e o grupo da tela atual, e o que você abrir fica lembrado no aparelho
+- **Rodapé numa linha:** usuário, Ver Loja, tema e Sair cabem numa linha só, sobrando espaço pros itens
+- **Sininho no painel** (chave `avisos-pra-equipe`): no topo do menu (e na barra do celular), com o número de avisos não lidos; ao clicar, a lista com "Marcar todos como lidos", e cada aviso leva à tela certa. A aba do navegador mostra "(2)" quando tem aviso novo
+- **Aviso na tela quando chega pedido:** com o painel aberto, pré-venda nova, cliente na fila de espera e Pix pago pelo site aparecem no canto da tela com "Abrir"
+- **Operador também recebe:** os avisos de pedido e Pix do site, que iam só pro admin, agora vão também pra quem tem Pré-vendas no perfil (e o de Pix de comanda, pra quem tem Comandas)
+- **Novos avisos:** cliente que entra na fila de espera pelo site e Pix de pedido do site pago ("separe o pedido")
+- **Pré-vendas com número no menu:** quantos pedidos ainda falta cobrar ou entregar (um por pedido, não por item)
+
+## [v1.87.1] — 2026-11-17
+
+### Liguinha e comanda juntas (pedido do Maikon)
+- **Corrigido:** quem saía da tela do torneio pra ir à comanda tocava em "Desistir" (o botão tinha o ícone de sair e perguntava "Sair do torneio?") e ficava fora do torneio de vez — nem o código nem o "Estou aqui" deixavam voltar, e o organizador não tinha como desfazer
+- **Atalho pra comanda no topo da tela do torneio** ("Comanda", ou "Conta" sem comanda aberta): ir lá e voltar pelo "Abrir o torneio" não tira ninguém do torneio
+- **"Desistir" virou "Abandonar torneio"**, com outro ícone e um aviso de que pra ir à comanda não precisa abandonar
+- **Voltar pro torneio:** quem saiu sem querer volta com um toque (ou entrando de novo pelo código / "Estou aqui") e joga a partir da próxima rodada; as partidas já jogadas ficam como estão. Vale até o organizador encerrar
+- **Painel do organizador:** botão "Voltar pro torneio" em quem saiu
+
+## [v1.87.0] — 2026-11-16
+
+### Página inicial que vende (chave nova, ligada)
+- **Topo no modelo do Maikon:** título bem grande e legível (72 px no computador) "Prepare seu próximo **grande jogo**!" no lugar do nome da loja (que segue no menu), o texto do que a loja tem e os botões **Explorar produtos** e **Ver campeonatos**; o mascote (a logo de Personalizar Site) à direita, aparecendo só depois que a configuração chega — sem piscar a nuvem antes (no celular ele sai, pra os produtos aparecerem logo)
+- **Cabeçalho em 3 tons de azul:** faixa de aviso mais escura (em todas as páginas da loja), menu e topo no azul da marca com os anéis de fundo — num tom só eles "ficavam grudados"
+- A busca fica em Produtos (o modelo do topo não tem busca)
+- **Logo abaixo do topo:** atalhos das categorias e as vantagens da loja (parcelas no cartão, retirada na loja, pontos) — sem "% OFF no Pix", que desde a v1.86.1 o pedido do site não cobra
+- **Produtos sobem:** a vitrine vem antes dos avisos e dos torneios; sem torneio marcado, a seção de torneios some (antes mostrava "Nenhum evento agendado")
+- **"+ Sacola" no cartão de produto** (home e Produtos): põe na sacola sem abrir o produto, com aviso e atalho "Ver sacola". Produto com tamanho/cor continua abrindo a página dele
+- **Catálogo maior no computador:** a home e Produtos passam a 3 colunas, com foto maior e letras maiores no cartão (nome, preço, parcelas); títulos, categorias e vantagens também crescem
+- **Cartão novo, no modelo de catálogo do Maikon:** fundo da foto colorido pelo selo (promoção, pré-venda, destaque), selo amarelo, "CATEGORIA · SUBCATEGORIA", descrição curta, "X% OFF no Pix · R$" e o botão **Adicionar**; o cartão inteiro abre o produto. Avaliação em estrelas e favoritos do modelo ficam de fora (a loja não tem esses dados)
+- **Produtos:** filtros em pílula à esquerda e "Buscar na loja…" à direita na mesma linha; uma grade só (antes um bloco por categoria, com linhas quase vazias)
+- **Página do produto:** foto bem maior no computador e botão **Ampliar** (abre a foto original na tela toda; fecha no clique ou Esc) — pra ver os detalhes das figures
+- **Animação ao pôr na sacola:** a foto do produto voa até a Sacola do menu, que dá um pulinho (no cartão e na página do produto). Quem pede menos movimento no sistema vê só o pulinho
+- Busca de Produtos sem acento: "pokemon" acha "Pokémon"
+- **Chave em Funcionalidades:** "Home que vende" (ligada). Desligar volta tudo como antes (nome da loja no topo, um azul só, torneios primeiro, 3 cartões curtos, 4 colunas, "Ver produto" no cartão)
+
+## [v1.86.1] — 2026-11-13
+
+### Desconto só quando o Maikon escolher
+- **Mudou:** o Pix do pedido do site volta a cobrar o **preço cheio**. Um pedido de pré-venda saiu R$ 41,22 mais barato sem ninguém pedir: era o "% no Pix" da vitrine (3% em Pokémon, 5% em alguns produtos, 5% padrão da loja) entrando sozinho no QR. Desconto agora só o que o Maikon der na finalização ("Registrar pagamento", fechar comanda, caixa)
+- A chave "Pix do pedido do site com o desconto da loja" passa a nascer **desligada**; o jeito de antes continua em `/admin/funcionalidades`
+- **Corrigido:** na ficha do cliente (Usuários → Caixa e Comandas) a venda com desconto mostrava os itens com preço cheio e o total já descontado, sem dizer por quê — parecia soma errada. Agora aparecem "Soma dos itens" e a linha do desconto (na venda que veio do Pix do site: "Desconto do Pix")
+- Dados: as categorias Pokémon e One Piece ficaram com 0% no Pix e os produtos delas sem % própria (feito direto no banco em 13/11)
+
+## [v1.86.0] — 2026-11-07
+
+### Procedures, funções e triggers no PostgreSQL (PIM IV, etapa 7)
+- **Novo (banco):** o `updated_at` das 12 tabelas que o têm agora é carimbado por trigger, sem depender do código
+- **Novo (banco):** trigger de auditoria do estoque — toda mudança em `stock_quantity` (produto ou variação) grava antes/depois/diferença em `estoque_movimentos`
+- **Novo (banco):** funções `fn_estoque_baixo`, `fn_fechamento_comandas` (dia de Brasília, estornadas fora, pagamento dividido) e `fn_saldo_crediario`, e a procedure `pr_manutencao_banco` (limpa sessões mortas e movimentos antigos)
+- **Novo (API):** `/api/relatorios/banco/*` expõe esses relatórios só para leitura; a manutenção (POST) é só do dono. No SQLite de desenvolvimento respondem 501
+- Nenhuma regra de venda, estoque ou crediário muda: é tudo aditivo. Volta: `scripts/reverter-procedures-triggers.sql`
+- CI: `tests/sql/procedures-triggers.sql` roda no Postgres real (dentro de um ROLLBACK)
+
+## [v1.85.0] — 2026-11-07
+
+### Fechar o modal de venda não perde mais nada
+- **Novo:** o fechamento de comanda e a Nova Venda do caixa guardam o que já foi marcado (pagamento, desconto, divisão, carrinho, cliente). Dá pra fechar por **Esc**, **clique fora** ou X e voltar: tudo reaparece, até depois de recarregar a página. O clique fora não fechava justamente porque a tela perdia tudo; agora perde nada
+- A comanda guarda o rascunho dela (um por comanda); a Nova Venda mostra "Venda em andamento recuperada" com o botão **Começar do zero**. O rascunho some quando a venda/comanda é confirmada ou cancelada e vence sozinho em 12 horas
+- O carrinho recuperado guarda só produto e quantidade: preço e estoque vêm sempre da lista de agora, e produto sem estoque sai do carrinho
+- Com modal dentro de modal, o Esc fecha só o de cima
+- Os botões de confirmar mostram a forma de pagamento ("Confirmar venda · Pix", "Confirmar · Dinheiro"), pra um clique distraído não gravar a forma errada
+- Fechar comanda usa os mesmos ícones do caixa (Pix, dinheiro, cartão, crediário, pontos, cashback); antes todos tinham o ícone de cartão
+- "Gerar QR Pix" ganhou linha própria e deixou de quebrar o texto em três linhas
+- **Corrigido:** a janela de escolher tamanho/cor (venda de camiseta e outros produtos com grade) era **transparente** — usava variáveis de cor que não existem no projeto, e o texto do assistente aparecia por trás. Agora tem fundo, e o Esc fecha só ela (o assistente de venda continua aberto)
+- **Corrigido:** os atalhos de teclado do painel (D, P, E, U, C, F, R, A) trocavam de tela com um modal aberto e sem foco num campo — digitar o nome de um produto sem clicar na busca tirava o caixa da venda. Com modal aberto eles ficam quietos
+- **Celular:** o botão de confirmar de "Fechar comanda" agora fica fixo no rodapé (antes ficava abaixo da dobra e era preciso rolar); na Nova Venda, produtos e carrinho se empilham (antes ficavam em duas colunas espremidas, com o nome do produto quebrando em três linhas)
+- O aviso "Venda em andamento recuperada" usa a cor de alerta do tema (legível no claro e no escuro)
+- **Corrigido (celular):** na área do cliente o botão flutuante de Libras cobria a seta que abre os itens da comanda e, aberta, o preço do item; agora sobe acima da barra e a lista reserva margem à direita
+- **Corrigido:** o "Complete seu cadastro" e a criação de usuário pelo admin não diziam ao navegador que era conta nova, e ele preenchia e-mail e senha com o login salvo da equipe (no aparelho da loja, o cliente novo via as credenciais do admin; e o admin podia criar usuário com a própria senha sem perceber). Os campos agora têm `autoComplete` de conta nova
+- O WhatsApp da tela da mesa ganhou a máscara `(17) 99999-0000` (usa o mesmo formatador do resto do site e trata número colado com +55)
+- "Abrir comanda" do painel, que no celular é só um ícone, ganhou nome acessível
+
+## [v1.84.1] — 2026-11-07
+
+### Tempo real das comandas que parava de atualizar
+- **Corrigido:** ao trocar de tela (Painel → Estoque → Painel, ou cliente → outra página e voltar) a conexão em tempo real era derrubada no meio da troca e a tela nova ficava ouvindo uma conexão morta. O selo continuava dizendo "Conectado" e comanda aberta, item adicionado, Pix e fechamento deixavam de aparecer até o F5. Agora as telas dividem a mesma conexão e ela só é parada 1,5 s depois que ninguém mais usa
+- O selo "Conectado/Desconectado" do painel passou a mostrar o estado real da conexão e, ao reconectar, a tela busca tudo de novo (pode ter perdido aviso no meio)
+- Rede de segurança: se o tempo real cair de vez, a área do cliente (comanda e Pix) e o estoque buscam os dados de novo a cada 30 s e tentam religar — só enquanto desconectados, sem polling à toa
+- Os avisos de cada tela são removidos ao sair (antes acumulavam e podiam repetir som e aviso)
+- **Corrigido:** operador (não só admin) agora entra no grupo do painel em tempo real e pode fechar comanda e lançar item pelo hub — a regra do hub bate com a da API (`AdminOnly` = Admin e Operator). Antes o operador só via comanda nova depois de um F5
+
+## [v1.84.0] — 2026-11-06
+
+### Site no Google e na prévia do WhatsApp/Instagram
+- Cada produto agora sai com título (nome e preço), descrição e foto próprios no HTML: o link mandado no WhatsApp mostra foto, nome e preço (antes: "Sistema de gestão da loja de Card Games" em todas as páginas)
+- Dados de produto no padrão do Google (preço, estoque, foto, retirada na loja) e da loja física em José Bonifácio
+- `sitemap.xml` com todos os produtos da vitrine e `robots.txt` apontando pra ele (painel e área do cliente fora da pesquisa)
+- Imagem de prévia da loja (marca no azul do topo) e descrição nova da principal e de Produtos
+- Fotos da prévia em JPEG leve com fundo branco (`?w=960&f=jpg`), que o WhatsApp aceita
+
+## [v1.83.2] — 2026-11-06
+
+### Segurança — custo e margem dos produtos fechados
+- **Corrigido:** a vitrine pública (lista e página de produto) mandava junto o **preço de custo**, a **margem** e o estoque mínimo de cada produto — 97 de 105 produtos com custo preenchido, visíveis pra qualquer pessoa que abrisse o endereço da API. Agora visitante e cliente recebem só o que a loja mostra (preço, foto, estoque, promoção, "últimas unidades"); admin e operador continuam vendo o custo no PDV e no estoque
+- Achado na revisão de como o site aparece no Google
+
+## [v1.83.1] — 2026-11-06
+
+### Manutenção — pacotes do .NET 10 em dia
+- Correções da Microsoft de novembro: EF Core, autenticação e SignalR 10.0.13 → **10.0.14**
+- Google Auth 1.78.0, QRCoder 1.8.1, WebPush 1.0.13 e SharpCompress 0.50.8 (versões menores)
+- Conferência do .NET 10 em produção (só leitura): bancos, leituras públicas, fotos redimensionadas, tempo real, sessão, relógio e Swagger fechado — 20 de 20 ok; nenhum pacote com falha de segurança conhecida
+
+## [v1.83.0] — 2026-11-06
+
+### Pix do pedido do site com o desconto que a loja anuncia (chave nova)
+- **Corrigido:** a loja mostra "R$ 35,91 no Pix · 10% OFF" e a sacola "No Pix R$ 225,05", mas o Pix gerado pelo site cobrava o preço cheio. Agora o QR do pedido sai com o desconto do Pix, pela mesma regra da vitrine: o percentual do produto, senão o da categoria, senão o da categoria pai, senão o padrão da loja (centavo pra baixo, a favor do cliente)
+- A venda registrada quando o Pix cai sai com esse desconto, e o Vigia do sistema não acusa o Pix como "valor diferente do pedido"
+- A tela de reserva confirmada mostra o valor que o QR vai cobrar
+- **Chave em Funcionalidades:** "Pix do pedido do site com o desconto da loja" (ligada). Desligar volta o Pix do pedido pro preço cheio; QR já gerado continua com o valor que tinha. O "Homologar" (admin confirmando à mão) não muda: o desconto ali continua sendo o que o admin digita
+
+## [v1.82.5] — 2026-11-06
+
+### Balcão — desconto em R$ não aparecia (relato do Maikon)
+- **Corrigido:** no PDV, desconto dado em **R$** entrava na conta (o total já saía com ele), mas não aparecia no recibo impresso, no recibo da tela, no detalhe da venda nem no histórico — só desconto em % era mostrado, e parecia que o desconto não tinha funcionado. Agora mostra "Desconto −R$ 5,00" (ou "Desconto (10%)" quando é em %)
+- Conferido na API: comanda, balcão em R$ e balcão em % aplicam o desconto certo; o QR Pix da comanda com desconto já tinha sido corrigido na v1.82.3
+- **Comanda aberta mostrando "-1min":** o tempo desde a abertura era contado pelo relógio do computador da loja, que está atrasado em relação ao servidor. Agora conta pela hora do servidor (a mesma correção do alarme da liga) e nunca fica negativo
+
+## [v1.82.4] — 2026-11-06
+
+### Fluxo do cliente no celular — o que apareceu no teste de ponta a ponta
+- **Comanda:** o status saía "EMANDAMENTO" (agora "Em andamento") e a mesa "Mesa Mesa 3" quando o atendente digitava "Mesa 3"
+- **Depois da reserva, "Minhas reservas"** abre direto na aba Reservas (abria em Pontos)
+- **Tela de reserva confirmada:** mostra quanto fica o Pix; se o Pix não puder ser gerado, o aviso fica no cartão do Pix (antes sumia em 3 segundos)
+- **Minha Conta › Reservas:** título "Pedidos" (era "Pré-vendas" mesmo pra produto com estoque), o total do pedido e o preço de cada item; "Separado · pague no Pix ou na retirada" no lugar de "Aguardando pagamento"
+- **Inscrição em campeonato:** a janela mostra data, hora, valor (ou "Grátis") e vagas livres; quem veio da área do cliente volta pra ela ao fechar (ficava na página pública). Em Meus Campeonatos, torneio sem taxa aparece como "Grátis" (era "R$ 0,00")
+- **Próximos Torneios:** campeonato de dia que já passou e ficou com as inscrições abertas não aparece mais como próximo
+- **Mascote de IA** saiu também do topo da área do cliente e do rodapé da página principal (já tinha saído dos menus)
+- **Avatar da conta** mostra o Pokémon escolhido no cadastro (era só a inicial do nome); na página do produto o nome da loja não fica mais cortado ("Santuário …")
+- **Menu da loja:** visitante vê "Entrar / Cadastrar"; logado vê "Minha Conta" e vai direto pra área dele
+- **WhatsApp** formatado "(17) 99999-9999" no cadastro, na edição dos dados e na Minha Conta
+- **Libras** nas telas de entrar e cadastrar fica no canto esquerdo (a mão cobria o "Mostrar" da senha)
+- Cartão de produto: "10% OFF" não quebra mais no meio da linha
+
+## [v1.82.3] — 2026-11-05
+
+### Comanda — QR Pix com o desconto (relato do Maikon)
+- **Corrigido:** ao fechar a comanda, dar desconto (ex.: 5%) e clicar em "Gerar QR Pix", o QR saía com o valor cheio. Agora o QR e o valor da cobrança já levam o desconto
+- Quando o Pix cai e a comanda fecha sozinha, ela fecha com o mesmo desconto (antes iria fechar sem ele, bagunçando o relatório)
+- Se a comanda mudar depois do QR (item a mais, pontos tirados), o Pix pago não fecha ela sozinho: a comanda fica aberta e o admin recebe um aviso no sininho com quanto falta, pra fechar registrando o Pix já recebido e o restante
+
+## [v1.82.2] — 2026-11-04
+
+### Segurança — teste de vazamento de dados
+- Testado no ambiente local com dois clientes de teste (A e B), tentando com o B ver ou mexer no que é do A, sem login e em rotas de admin. Seguro: decks, pedidos e Pix, cancelamento de pedido, notificações, anúncios e interessados do Mercado, comanda, crediário, perfil público, consulta de pedido LGPD, rotas de admin (403) e rotas de cliente sem login (401)
+- **Corrigido — lista de inscritos de campeonato:** qualquer cliente logado conseguia ver, de cada inscrito de qualquer campeonato, se pagou, quando, como e quanto (e se tinha cobrança em aberto). Agora só o admin e o operador com permissão de Campeonatos, que são os únicos que usam essa lista
+- **Corrigido — e-mail nos logs:** login (certo, errado e com erro), cadastro pelo site, pedido de nova senha e falha de envio de e-mail gravavam o e-mail no log do servidor. Agora o log grava só o código da conta (e nada, quando a pessoa ainda não é conhecida); o e-mail completo fica só na auditoria do banco, que é onde o admin consulta. O cadastro também deixou de gravar o nome. Fecha os alertas do CodeQL de "dado privado no log" e "log forjado com texto de fora" nessas linhas
+
+## [v1.82.1] — 2026-11-04
+
+### Site da loja — o mesmo menu em todas as páginas (pedido do Taino)
+- **Produtos, página do produto e Sacola** ganharam o menu da página principal: faixa de aviso, Torneios, Produtos, Mercado de Cartas, Liga Mensal, Pontos, Minha Conta, Sacola e o menu do celular. Antes cada uma tinha a sua barra, só com o nome — no celular, quem entrava em Produtos não chegava em Torneios, Liga ou Minha Conta
+- **Libras no menu em todas elas:** a mão flutuante do VLibras saiu também dessas páginas; o "Libras" do menu abre o painel
+- A Sacola ganhou o botão de modo escuro, como as outras; na página do produto, o "Compartilhar" foi pra linha do caminho (Início › Produtos › categoria) — na barra, cortava o nome da loja
+- Por dentro: o menu virou um componente só (`components/loja/MenuLoja.tsx`), usado pelas quatro páginas
+
+## [v1.82.0] — 2026-11-04
+
+### Página principal — topo num azul só, sem o mascote de IA, Libras no menu (pedido do Taino)
+- **Um azul só:** a faixa de cima, o menu e o fundo do topo agora usam o mesmo azul escuro do menu (antes eram três tons)
+- **Sem o mascote de IA:** o topo mostra fixa a arte "Santuário Nerd" (a nuvem com o patinho, que já está na pasta de imagens do site). Antes a página abria com ela e trocava pro mascote quando a configuração chegava. O mascote também saiu da barra de menu da página principal, de Produtos, da página do produto e da Sacola — fica só o nome
+- **Menu preso no topo de novo:** a barra tinha duas posições ao mesmo tempo e ocupava espaço na página, sobrando um vão azul entre o menu e o texto (64 px). Agora ela fica fixa no topo, some ao rolar pra baixo e volta ao rolar pra cima, como foi desenhada
+- **Libras no menu, sem a mão flutuante:** na página principal o botão do VLibras saiu do canto e ficou no menu (ícone ao lado da lua no computador, botão "Libras" no menu do celular). Os botões "Libras" do menu não abriam nada — procuravam o botão antigo do plugin — e agora abrem o painel. O plugin carrega sempre na página principal, mesmo pra quem desligou a mão nas preferências
+- Menu do celular: os botões de baixo em duas colunas ("Minha Conta" quebrava e "Eventos" desalinhava) e o botão do menu ganhou nome pra leitor de tela
+
 ## [v1.81.0] — 2026-11-03
 
 ### Alarme da rodada — nunca mais mudo sem ninguém saber
@@ -275,6 +734,7 @@
 - Antes de apagar o container antigo na troca sem queda, o log dele é guardado na VPS (`/var/log/santuarionerd`, compactado, só o root lê, 30 dias). Até agora cada deploy levava o log embora — quando algo dava errado, não havia o que ler
 - Busca: `bash deploy/logs.sh "texto"` procura no que está no ar e em todos os guardados (`--dias 30`, `--servico frontend`, `--erros`)
 - Se guardar o log falhar (disco, permissão), o deploy segue normalmente
+
 ## [v1.63.0] — 2026-10-21
 
 ### Novo — Vigia do sistema (Configuração → Alertas do sistema)
@@ -308,6 +768,7 @@
 - "Retirado" sem venda é recusado (era um jeito de o faturamento sumir); se o registro da venda falhar no pagamento, os admins recebem aviso no sininho e o "Homologar" resolve
 - Proteção contra venda em dobro quando o Pix e o "Homologar" acontecem no mesmo instante
 - Chave `pedido-venda-no-pagamento` em Funcionalidades: desligada, volta a vender só no "Homologar" (sem nunca vender de novo o que já virou venda)
+
 ## [v1.61.1] — 2026-10-20
 
 ### Corrigido — entrada na liguinha pelo celular (teste do Maikon)
@@ -339,6 +800,7 @@
 ### Corrigido
 - **Pokémon do deck**: Ogerpon com máscara ("Cornerstone Ogerpon", "Ogerpon Wellspring", "Hearthflame") agora mostra a forma certa da máscara
 - **/liga no celular** não rola mais pro lado
+
 ## [v1.59.2] — 2026-10-20
 
 ### Corrigido — compra do site paga depois de cancelada

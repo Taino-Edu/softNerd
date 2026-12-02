@@ -12,13 +12,14 @@ import {
   Trophy, ShoppingBag, Star, Calendar, Users,
   X, MessageCircle, CheckCircle, Package,
   CreditCard, Award, QrCode, Shield, ChevronRight, ChevronLeft,
-  Sun, Moon, Mail, Accessibility, Sparkles, Heart,
+  Mail, Heart, Store, Flame, Sparkles, CalendarDays,
 } from 'lucide-react'
-import { brl } from '@/lib/format'
+import { brl, dataHoraBR } from '@/lib/format'
 import { fotoLeve } from '@/lib/fotoLeve'
 import { useFuncionalidade } from '@/lib/useFuncionalidade'
-import { useReservationCart } from '@/hooks/useReservationCart'
-import CartaoProduto from '@/components/loja/CartaoProduto'
+import CartaoProduto, { rotuloCategoria, ehNovidade } from '@/components/loja/CartaoProduto'
+import AvisoSacola, { usePorNaSacola } from '@/components/loja/AvisoSacola'
+import MenuLoja from '@/components/loja/MenuLoja'
 
 // Espelha os defaults do backend (SiteConfig) — usado até a config real carregar,
 // pra não piscar/mudar nada enquanto o admin nunca tiver personalizado o site.
@@ -64,6 +65,14 @@ const DEFAULT_SITE: SiteConfigDto = {
   minInstallmentInCents: 500,
 }
 
+/** Cores do modelo do Maikon (17/11, o :root do index.html dele) — home com a chave home-vitrines.
+ *  blue2 → blue → deep são os 3 tons do topo; ink/muted os textos; pale o fundo; line as bordas. */
+const PALETA_MAIKON = {
+  blue: '#174CC3', blue2: '#2867E8', deep: '#123A9B', yellow: '#FFD84D',
+  ink: '#172B52', muted: '#72809A', pale: '#EDF3FF', line: '#E3EAF6', green: '#21825D',
+  sombra: '0 16px 40px rgba(23, 60, 130, 0.10)',
+}
+
 /** Valores originais hardcoded do Tailwind pra cada utilitário rounded-* usado na landing —
  * "Padrao" reproduz exatamente isso, então nada muda até o admin escolher outro estilo. */
 const RADIUS_PRESETS: Record<SiteConfigDto['borderRadiusStyle'], { md: string; lg: string; xl: string; twoXl: string }> = {
@@ -93,6 +102,9 @@ type PixVitrine = { precoPix: number; pixPercent: number } | null
 type CartaoVitrine = { parcelas: number; valorParcela: number } | null
 
 function fmtBRL(v: number) { return `${brl(v)}` }
+/** Letreiro do topo da home que vende (modelo do Maikon, 16/11). O nome da loja fica só no menu. */
+const TITULO_VENDE = { linha1: 'Prepare seu', antes: 'próximo ', destaque: 'grande jogo', depois: '!' }
+
 function fmtPixPct(v: number) { return `${(Math.round(v * 10) / 10).toString().replace('.', ',')}%` }
 
 export default function LandingPage() {
@@ -103,16 +115,18 @@ export default function LandingPage() {
   const [announcements, setAnnouncements] = useState<AnnouncementDto[]>([])
   const [loading,       setLoading]       = useState(true)
   const [registerModal, setRegisterModal] = useState<Championship | null>(null)
+  // Cliente que veio da área dele (/cliente → "Inscrever-se") volta pra lá ao fechar a inscrição;
+  // antes ficava na página pública, longe da comanda e dos campeonatos (teste do fluxo, 06/11).
+  const [voltarProCliente, setVoltarProCliente] = useState(false)
   const [productModal,  setProductModal]  = useState<Product | null>(null)
   const [annModal,      setAnnModal]      = useState<AnnouncementDto | null>(null)
-  const [mobileMenu,    setMobileMenu]    = useState(false)
   const [isDark,        setIsDark]        = useState(false)
-  const [navVisible,    setNavVisible]    = useState(true)
-  const [navHover,      setNavHover]      = useState(false)
   const [bannerIdx,    setBannerIdx]  = useState(0)
   const [annIdx,       setAnnIdx]     = useState(0)
   const [site,         setSite]       = useState<SiteConfigDto>(DEFAULT_SITE)
+  const [siteCarregado, setSiteCarregado] = useState(false)
   const [categorias,   setCategorias] = useState<ProductCategory[]>([])
+  const [maisVendidosIds, setMaisVendidosIds] = useState<string[]>([])
   const bannerPaused   = useRef(false)
   const annPaused      = useRef(false)
 
@@ -141,8 +155,24 @@ export default function LandingPage() {
   // títulos, textos, destaques e fundo saem TODOS do azul da marca (colorHero, em Personalizar Site)
   // em vez de misturar o azul-céu (colorPrimary) e o azul-petróleo (colorNavy). Desligada = C0.
   const uniforme = useFuncionalidade('home-visual-uniforme') !== false
+  // Home que vende (chave "home-que-vende", v1.87.0): topo do modelo do Maikon (letreiro "Prepare seu
+  // próximo grande jogo!", 3 tons), categorias e vantagens logo abaixo, produtos antes de avisos/torneios,
+  // "+ Sacola" no cartão e torneios somem quando não há nenhum. A busca fica em Produtos (?busca=).
+  // Desligada = a ordem de antes (torneios, 3 cartões curtos, produtos depois).
+  const vende = useFuncionalidade('home-que-vende') !== false
+  // Agenda, Mais vendidos e Novidades (chave "home-vitrines", v1.90.0 — pedido do Maikon, 17/11): os 3 cartões
+  // e a agenda "Campeonatos & eventos" logo abaixo do topo, categorias só em Produtos, topo mais baixo (arte com
+  // 390px) e as cores do modelo dele. Vale em cima da home que vende. Desligada = a home da v1.87.
+  const chaveVitrines = useFuncionalidade('home-vitrines')
+  const vitrines = vende && chaveVitrines !== false
+  // Eventos e pontos lá em cima (chave "home-eventos-no-topo", v1.93.0 — pedido do Taino, 19/11: "o cliente não vai
+  // descer a tela toda pra ler pontos e nem ver os dias"): Próximos Torneios (com o calendário) e Ganhe pontos vêm logo
+  // depois da agenda, antes das vitrines de produto. Vale em cima da home com vitrines. Desligada = a ordem da v1.90.
+  const chaveEventosNoTopo = useFuncionalidade('home-eventos-no-topo')
+  const eventosNoTopo = vitrines && chaveEventosNoTopo !== false
+  const { porNaSacola, nome: naSacola } = usePorNaSacola()
   const marcaEscura = mixHex(site.colorHero, '#000000', 0.55)
-  const C = !uniforme ? C0 : isDark ? {
+  const Cbase = !uniforme ? C0 : isDark ? {
     ...C0, blue: mixHex(site.colorHero, '#FFFFFF', 0.38),
   } : {
     ...C0,
@@ -152,6 +182,13 @@ export default function LandingPage() {
     blue: site.colorHero,
     text: mixHex(marcaEscura, '#FFFFFF', 0.38),
     navy: marcaEscura,
+  }
+  // Home com vitrines: as cores do modelo do Maikon no tema claro (no escuro só o amarelo dele)
+  const C = !vitrines ? Cbase : isDark ? { ...Cbase, yellow: PALETA_MAIKON.yellow } : {
+    ...Cbase,
+    bg: PALETA_MAIKON.pale, card: '#FFFFFF', cardAlt: mixHex(PALETA_MAIKON.pale, '#FFFFFF', 0.4),
+    border: PALETA_MAIKON.line, blue: PALETA_MAIKON.blue, yellow: PALETA_MAIKON.yellow,
+    text: PALETA_MAIKON.muted, navy: PALETA_MAIKON.ink,
   }
   /** Segunda palavra do título no topo ("Nerd"): o azul padrão da loja (Cor principal em Personalizar
    *  Site, o mesmo do "NERD" da logo) — pedido do Taino, mesmo com o resto da home num azul só. */
@@ -180,19 +217,31 @@ export default function LandingPage() {
   // Topo (pedido do Maikon, 14/10): azul do topo, etiqueta e ilustração próprias de Personalizar Site
   const heroGradient = `linear-gradient(135deg, ${mixHex(site.colorHero, '#FFFFFF', 0.10)} 0%, ${site.colorHero} 45%, ${mixHex(site.colorHero, '#000000', 0.38)} 100%)`
   const navBg = mixHex(site.colorHero, '#000000', 0.32)
-  const heroImagem = site.heroImageUrl || site.logoUrl || '/logo-santuario.webp'
+  // Home que vende — 3 tons: faixa (mais escura, cor no MenuLoja) → menu (navBg) → topo no azul da marca,
+  // mais claro à esquerda (atrás do texto) e fechando à direita, como no modelo do Maikon (16/11)
+  const heroVende = vitrines
+    ? `linear-gradient(120deg, ${PALETA_MAIKON.blue2} 0%, ${PALETA_MAIKON.blue} 50%, ${PALETA_MAIKON.deep} 100%)`
+    : `linear-gradient(120deg, ${mixHex(site.colorHero, '#FFFFFF', 0.12)} 0%, ${site.colorHero} 50%, ${mixHex(site.colorHero, '#000000', 0.16)} 100%)`
+  // Pedido do Taino (04/11): topo sem o mascote de IA. A logo enviada em Personalizar Site (o mascote)
+  // entrava depois que a configuração chegava — a página abria com a nuvem "Santuário Nerd" e trocava.
+  // Agora a ilustração do topo é a nuvem fixa (public/logo-santuario.webp), a não ser que se escolha
+  // uma "Imagem do topo" própria; a logo enviada continua só no menu.
+  // Home que vende: o modelo do Maikon (16/11) tem o mascote à direita — a logo enviada em Personalizar Site.
+  // Pra não abrir com a nuvem e trocar, a imagem só aparece (com fade) depois que a configuração chega.
+  const heroImagem = vende
+    ? site.heroImageUrl || site.logoUrl || '/logo-santuario.webp'
+    : uniforme
+      ? site.heroImageUrl || '/logo-santuario.webp'
+      : site.heroImageUrl || site.logoUrl || '/logo-santuario.webp'
 
   // Detalhes do modelo do Maikon (14/10): faixa acima do menu, topo arredondado, 3 cartões, chamada
   // "Quero jogar", rodapé no azul e parcelamento no cartão de produto. Vitrine em grade com o botão
   // Sacola. O copyright fica no rodapé geral (components/Footer.tsx).
-  const { totalItems: itensSacola } = useReservationCart()
   const categoriasVitrine = Object.entries(
     vitrine.reduce<Record<string, number>>((acc, p) => { acc[p.category] = (acc[p.category] ?? 0) + 1; return acc }, {}),
   ).sort((a, b) => b[1] - a[1]).slice(0, 6)
   const avisoTopo = (site.avisoTopo ?? '').trim()
   const faixa     = avisoTopo ? 32 : 0          // altura da faixa (px): empurra menu e topo pra baixo
-  // "Jogue, evolua e divirta-se — encontre tudo…": o trecho antes do travessão sai em amarelo
-  const [avisoDestaque, ...avisoResto] = avisoTopo.split(' — ')
   const corRodape = uniforme ? navBg : mixHex(site.colorHero, '#000000', 0.45)
   const F = { navy: '#FFFFFF', text: 'rgba(255,255,255,0.72)', blue: '#FFFFFF', border: 'rgba(255,255,255,0.14)' }
 
@@ -201,17 +250,6 @@ export default function LandingPage() {
     setIsDark(next)
     setOptionalItem('landing-theme', next ? 'dark' : 'light')
   }
-
-  useEffect(() => {
-    let lastY = window.scrollY
-    const onScroll = () => {
-      const y = window.scrollY
-      setNavVisible(y < 80 || y < lastY)
-      lastY = y
-    }
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
-  }, [])
 
   useEffect(() => {
     if (heroBanners.length <= 1) return
@@ -251,9 +289,11 @@ export default function LandingPage() {
         setVitrine([...featured, ...visible.filter(p => !p.isFeatured)])
       }),
       announcementApi.visible().then(r => setAnnouncements(r.data)),
-      siteConfigApi.get().then(r => setSite(r.data)),
+      siteConfigApi.get().then(r => setSite(r.data)).finally(() => setSiteCarregado(true)),
       // Só pra resolver o desconto do Pix da categoria no card/modal de produto.
       categoryApi.list().then(r => setCategorias(r.data)).catch(() => {}),
+      // Seção "Mais vendidos" (chave home-vitrines): só a ordem; os produtos saem da vitrine já carregada
+      productApi.maisVendidos().then(r => setMaisVendidosIds(r.data)).catch(() => {}),
     ]).finally(() => setLoading(false))
   }, [router])
 
@@ -266,6 +306,7 @@ export default function LandingPage() {
     if (!championshipId) return
     const championship = championships.find(c => c.id === championshipId)
     if (championship) setRegisterModal(championship)
+    if (getRole() === 'Customer') setVoltarProCliente(true)
     params.delete('campeonato')
     const query = params.toString()
     window.history.replaceState(null, '', query ? `/?${query}` : '/')
@@ -273,288 +314,17 @@ export default function LandingPage() {
 
   const radius = RADIUS_PRESETS[site.borderRadiusStyle] ?? RADIUS_PRESETS.Padrao
 
-  return (
-    <div className={`site-shell min-h-screen ${uniforme ? 'home-uniforme' : ''}`} style={{ backgroundColor: C.bg, color: C.navy }}>
-      {/* Retematiza os cantos (cards/botões/imagens) sem precisar editar cada className —
-          [class~=...] só bate o token exato "rounded-xl" etc, então variantes responsivas
-          (sm:rounded-2xl) e direcionais (rounded-t-3xl, usadas nos modais de bottom-sheet)
-          ficam de fora de propósito, senão quebraria o desenho deles. */}
-      <style dangerouslySetInnerHTML={{ __html: `
-        .site-shell [class~="rounded-md"]  { border-radius: ${radius.md} !important; }
-        .site-shell [class~="rounded-lg"]  { border-radius: ${radius.lg} !important; }
-        .site-shell [class~="rounded-xl"]  { border-radius: ${radius.xl} !important; }
-        .site-shell [class~="rounded-2xl"] { border-radius: ${radius.twoXl} !important; }
-      ` }} />
-
-      {/* ── NAVBAR ─────────────────────────────────────────────────────── */}
-      {/* Trigger zone: permite hover revelar o nav mesmo quando escondido */}
-      <div className="fixed top-0 inset-x-0 h-3 z-[51]"
-        onMouseEnter={() => setNavHover(true)} />
-
-      {avisoTopo && (
-        <div className="fixed inset-x-0 top-0 z-[52] h-8 flex items-center justify-center gap-1.5 px-4 text-[11px] sm:text-xs font-bold transition-transform duration-300"
-          style={{ backgroundColor: uniforme ? navBg : mixHex(site.colorHero, '#000000', 0.5), color: '#FFFFFF', transform: (navVisible || navHover) ? 'translateY(0)' : 'translateY(-100%)' }}
-          onMouseEnter={() => setNavHover(true)}>
-          <Sparkles className="w-3.5 h-3.5 shrink-0" style={{ color: C.yellow }} />
-          <span className="truncate">
-            {avisoResto.length > 0
-              ? <><span style={{ color: C.yellow }}>{avisoDestaque}</span> — {avisoResto.join(' — ')}</>
-              : avisoTopo}
-          </span>
-        </div>
-      )}
-
-      <nav className="fixed inset-x-0 top-0 z-50 h-16 flex items-center relative transition-transform duration-300"
-        style={{ top: faixa, backgroundColor: navBg, backdropFilter: 'blur(16px)', transform: (navVisible || navHover) ? 'translateY(0)' : `translateY(calc(-100% - ${faixa}px))` }}
-        onMouseEnter={() => setNavHover(true)}
-        onMouseLeave={() => setNavHover(false)}>
-
-        {/* Menu numa linha só: nada quebra em duas (era "Mercado de / Cartas" entre 1280 e 1440px) */}
-        <div className="w-full max-w-7xl mx-auto px-5 flex items-center justify-between gap-4 2xl:gap-6">
-
-          {/* Marca no começo, como nas lojas grandes — pedido do Maikon (cabeça do mascote + nome) */}
-          <Link href="/" className="flex items-center gap-2.5 min-w-0 shrink">
-            {site.logoUrl && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={fotoLeve(site.logoUrl, 160) ?? site.logoUrl} alt="" className="h-10 w-10 object-contain shrink-0" />
-            )}
-            <span className="font-black text-xl leading-none truncate" style={{ color: '#ffffff' }}>{site.siteName}</span>
-          </Link>
-
-          {/* Links desktop — esquerda */}
-          <div className={`hidden xl:flex items-center gap-3 2xl:gap-5 text-sm font-medium whitespace-nowrap flex-1 justify-center`}>
-            <a href="#eventos"  style={{ color: '#ffffff' }} className="hover:opacity-80 transition-opacity">{site.navTorneiosLabel}</a>
-            <Link href="/produtos" style={{ color: '#ffffff' }} className="hover:opacity-80 transition-opacity">{site.navProdutosLabel}</Link>
-            <Link href="/cliente/mercado" style={{ color: '#ffffff' }} className="hover:opacity-80 transition-opacity">{site.navMercadoLabel}</Link>
-            <Link href="/liga" style={{ color: '#ffffff' }} className="hover:opacity-80 transition-opacity">{site.navLigaLabel}</Link>
-            <a href="#pontos"   style={{ color: '#ffffff' }} className="hover:opacity-80 transition-opacity">{site.navPontosLabel}</a>
-          </div>
-
-          {/* Ações direita */}
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              onClick={() => (document.querySelector('[vw-access-button]') as HTMLElement | null)?.click()}
-              title="Acessibilidade em Libras"
-              className="hidden xl:block p-2 rounded-xl transition-colors hover:bg-white/10"
-              style={{ color: '#ffffff' }}>
-              <Accessibility className="w-4 h-4" />
-            </button>
-            <button onClick={toggleDark} title={isDark ? 'Modo claro' : 'Modo escuro'}
-              className="p-2 rounded-xl transition-colors hover:bg-white/10"
-              style={{ color: '#ffffff' }}>
-              {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-            </button>
-            <Link href="/entrar"
-              className="hidden xl:block text-sm px-4 py-2 rounded-xl border transition-colors hover:bg-white/10 whitespace-nowrap"
-              style={{ color: '#ffffff', borderColor: 'rgba(255,255,255,0.40)' }}>
-              Minha Conta
-            </Link>
-            {/* Sacola = carrinho de reserva (/cliente/reserva/carrinho); no celular vira só o ícone */}
-            <Link href="/cliente/reserva/carrinho" aria-label={`Sacola: ${itensSacola} ${itensSacola === 1 ? 'item' : 'itens'}`}
-              className="flex items-center gap-2 text-sm px-2.5 xl:px-4 py-2 rounded-xl xl:border transition-colors hover:bg-white/10 whitespace-nowrap"
-              style={{ color: '#ffffff', borderColor: 'rgba(255,255,255,0.40)' }}>
-              <ShoppingBag className="w-4 h-4" />
-              <span className="hidden xl:inline">Sacola</span>
-              <span className="min-w-[1.25rem] h-5 px-1 rounded-full text-[11px] font-black flex items-center justify-center"
-                style={{ backgroundColor: C.yellow, color: '#3D2E00' }}>{itensSacola}</span>
-            </Link>
-            
-            {/* "Ver Eventos" repete o link Torneios: só aparece quando sobra espaço (2xl) */}
-            <a href="#eventos"
-              className="hidden 2xl:block text-sm font-black px-5 py-2 rounded-xl transition-all active:scale-95 whitespace-nowrap"
-              style={{ backgroundColor: C.yellow, color: site.colorNavy }}>
-              {site.ctaVerEventosLabel}
-            </a>
-            <button onClick={() => setMobileMenu(v => !v)} className="xl:hidden p-2" style={{ color: '#ffffff' }}>
-              <div className="space-y-1.5">
-                <span className={`block w-5 h-0.5 bg-current transition-transform ${mobileMenu ? 'rotate-45 translate-y-2' : ''}`} />
-                <span className={`block w-5 h-0.5 bg-current transition-opacity ${mobileMenu ? 'opacity-0' : ''}`} />
-                <span className={`block w-5 h-0.5 bg-current transition-transform ${mobileMenu ? '-rotate-45 -translate-y-2' : ''}`} />
-              </div>
-            </button>
-          </div>
-        </div>
-      </nav>
-
-      {/* Menu mobile */}
-      {mobileMenu && (
-        <div className="fixed inset-x-0 top-16 z-40 border-b xl:hidden px-5 py-4 space-y-1"
-          style={{ top: 64 + faixa, backgroundColor: navBg, borderColor: 'rgba(255,255,255,0.10)' }}>
-          <a href="#eventos" onClick={() => setMobileMenu(false)}
-            className="block py-2.5 text-sm hover:text-white transition-colors" style={{ color: 'rgba(255,255,255,0.70)' }}>
-            {site.navTorneiosLabel}
-          </a>
-          <Link href="/produtos" onClick={() => setMobileMenu(false)}
-            className="block py-2.5 text-sm hover:text-white transition-colors" style={{ color: 'rgba(255,255,255,0.70)' }}>
-            {site.navProdutosLabel}
-          </Link>
-          <Link href="/cliente/mercado" onClick={() => setMobileMenu(false)}
-            className="block py-2.5 text-sm hover:text-white transition-colors" style={{ color: 'rgba(255,255,255,0.70)' }}>
-            {site.navMercadoLabel}
-          </Link>
-          <Link href="/liga" onClick={() => setMobileMenu(false)}
-            className="block py-2.5 text-sm hover:text-white transition-colors" style={{ color: 'rgba(255,255,255,0.70)' }}>
-            {site.navLigaLabel}
-          </Link>
-          <a href="#pontos" onClick={() => setMobileMenu(false)}
-            className="block py-2.5 text-sm hover:text-white transition-colors" style={{ color: 'rgba(255,255,255,0.70)' }}>
-            {site.navPontosLabel}
-          </a>
-          <div className="flex gap-2 pt-3 border-t" style={{ borderColor: 'rgba(255,255,255,0.10)' }}>
-            <Link href="/entrar" onClick={() => setMobileMenu(false)}
-              className="flex-1 text-center py-2.5 text-sm rounded-xl border font-medium hover:text-white transition-colors"
-              style={{ color: 'rgba(255,255,255,0.70)', borderColor: 'rgba(255,255,255,0.25)' }}>
-              Minha Conta
-            </Link>
-            <button onClick={() => { toggleDark(); setMobileMenu(false) }}
-              className="px-4 py-2.5 text-sm rounded-xl border font-medium hover:text-white transition-colors flex items-center gap-1.5"
-              style={{ color: 'rgba(255,255,255,0.70)', borderColor: 'rgba(255,255,255,0.25)' }}>
-              {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-              {isDark ? 'Claro' : 'Escuro'}
-            </button>
-            <button
-              onClick={() => { (document.querySelector('[vw-access-button]') as HTMLElement | null)?.click(); setMobileMenu(false) }}
-              className="px-4 py-2.5 text-sm rounded-xl border font-bold hover:text-white transition-colors"
-              style={{ color: 'rgba(255,255,255,0.70)', borderColor: 'rgba(255,255,255,0.25)' }}>
-              Libras
-            </button>
-            <a href="#eventos" onClick={() => setMobileMenu(false)}
-              className="flex-1 text-center py-2.5 text-sm rounded-xl font-black"
-              style={{ backgroundColor: C.blue, color: '#fff' }}>
-              Eventos
-            </a>
-          </div>
-        </div>
-      )}
-
-      {/* ── HERO + CAROUSEL DE FUNDO ───────────────────────────────────── */}
-      <section
-        className={`relative pt-16 overflow-hidden rounded-b-[2rem] md:rounded-b-[2.75rem]`}
-        style={faixa ? { paddingTop: 64 + faixa } : undefined}
-        onMouseEnter={() => { bannerPaused.current = true }}
-        onMouseLeave={() => { bannerPaused.current = false }}
-        onTouchStart={() => { bannerPaused.current = true }}
-        onTouchEnd={() => { bannerPaused.current = false }}
-      >
-        {/* Fundo: banners rotativos ou gradiente padrão */}
-        {heroBanners.length > 0 ? (
-          <>
-            {heroBanners.map((banner, i) => (
-              <div
-                key={banner.id}
-                className="absolute inset-0 transition-opacity duration-1000"
-                style={{ opacity: i === bannerIdx ? 1 : 0 }}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={fotoLeve(banner.imageUrl, 1280)} alt="" className="w-full h-full object-cover" fetchPriority={i === 0 ? 'high' : 'low'} />
-              </div>
-            ))}
-            {/* Overlay escuro — mais forte à esquerda (onde fica o texto do site) e mais
-                fraco à direita, pra não apagar o texto que já vem desenhado na imagem do banner */}
-            <div className="absolute inset-0 bg-gradient-to-r from-black/55 via-black/25 to-black/10" />
-          </>
-        ) : (
-          <div className="absolute inset-0" style={{ background: heroGradient }}>
-            {!uniforme && (
-              // Anéis de fundo do mockup: só decoração, não pegam clique
-              <div className="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden>
-                <div className="absolute -right-24 top-1/2 -translate-y-1/2 w-[34rem] h-[34rem] rounded-full border border-white/10" />
-                <div className="absolute -right-4 top-1/2 -translate-y-1/2 w-[24rem] h-[24rem] rounded-full border border-white/10 bg-white/[0.03]" />
-                <div className="absolute -left-32 -bottom-40 w-96 h-96 rounded-full bg-white/[0.04] blur-2xl" />
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Conteúdo do hero — por cima do fundo */}
-        <div className={`relative z-10 max-w-6xl mx-auto px-5 ${uniforme ? 'py-10 md:py-14' : 'py-20 md:py-24'}`}>
-          <div className="flex flex-col items-center gap-8 md:gap-12 md:flex-row">
-
-            {/* Texto */}
-            <div className="flex-1 text-center md:text-left">
-              {site.heroEyebrow && (
-                <span className="inline-flex items-center gap-2 mb-5 px-3 sm:px-3.5 py-1.5 rounded-full border text-[10px] sm:text-[11px] md:text-xs font-black uppercase tracking-[0.06em] sm:tracking-[0.14em] whitespace-nowrap"
-                  style={{ color: '#FFFFFF', borderColor: 'rgba(255,255,255,0.22)', backgroundColor: 'rgba(255,255,255,0.10)' }}>
-                  <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: C.yellow }} />
-                  {site.heroEyebrow}
-                </span>
-              )}
-              <h1 className={`${uniforme ? 'text-4xl md:text-5xl' : 'text-4xl md:text-5xl lg:text-6xl'} font-black mb-4 leading-tight`}>
-                <span style={{ color: C.yellow }}>{heroFirstWord}</span>
-                {heroRest && <>{' '}<span style={{ color: corTituloHero }}>{heroRest}</span></>}
-              </h1>
-              <p className="text-base md:text-lg max-w-md mb-8 leading-relaxed" style={{ color: '#ffffff' }}>
-                {site.heroSubtitle}
-              </p>
-
-              <div className="flex flex-col sm:flex-row gap-3 justify-center md:justify-start">
-                <a href="#eventos"
-                  className="inline-flex items-center justify-center gap-2 font-black px-7 py-3.5 rounded-xl transition-all active:scale-95"
-                  style={{ backgroundColor: C.yellow, color: site.colorNavy, boxShadow: `0 8px 28px rgba(255,228,94,0.22)` }}>
-                  <Trophy className="w-5 h-5" /> {site.ctaVerTorneiosLabel} →
-                </a>
-                <Link href="/produtos"
-                  className="inline-flex items-center justify-center gap-2 font-semibold px-7 py-3.5 rounded-xl border transition-all hover:border-white/30 hover:text-white"
-                  style={{ borderColor: 'rgba(255,255,255,0.35)', color: 'rgba(255,255,255,0.85)' }}>
-                  <ShoppingBag className="w-5 h-5" /> {site.ctaVerProdutosLabel}
-                </Link>
-              </div>
-            </div>
-
-            {/* Logo principal — usa a logo configurada em Personalizar Site; sem uma, mantém o
-                arquivo padrão original pra não quebrar o visual de quem nunca configurou nada. */}
-            <div className="relative shrink-0 w-full max-w-xs sm:max-w-sm md:max-w-md">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={fotoLeve(heroImagem, 960) ?? heroImagem}
-                alt={site.siteName}
-                className={`object-contain drop-shadow-[0_16px_48px_rgba(0,0,0,0.5)] ${uniforme ? 'w-full h-auto max-h-[min(52vh,24rem)]' : 'w-full h-auto'}`}
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Setas prev/next — só com múltiplos banners */}
-        {heroBanners.length > 1 && (
-          <>
-            <button
-              onClick={() => setBannerIdx(i => (i - 1 + heroBanners.length) % heroBanners.length)}
-              className="absolute left-3 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full flex items-center justify-center transition-colors"
-              style={{ background: 'rgba(0,0,0,0.40)', backdropFilter: 'blur(6px)' }}
-              aria-label="Banner anterior"
-            >
-              <ChevronLeft className="w-5 h-5 text-white" />
-            </button>
-            <button
-              onClick={() => setBannerIdx(i => (i + 1) % heroBanners.length)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full flex items-center justify-center transition-colors"
-              style={{ background: 'rgba(0,0,0,0.40)', backdropFilter: 'blur(6px)' }}
-              aria-label="Próximo banner"
-            >
-              <ChevronRight className="w-5 h-5 text-white" />
-            </button>
-          </>
-        )}
-
-        {/* Dots — só com múltiplos banners */}
-        {heroBanners.length > 1 && (
-          <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 flex gap-1.5">
-            {heroBanners.map((_, i) => (
-              <button
-                key={i}
-                onClick={() => setBannerIdx(i)}
-                className="h-1.5 rounded-full transition-all duration-300"
-                style={{
-                  width: i === bannerIdx ? '24px' : '6px',
-                  background: i === bannerIdx ? '#FFE45E' : 'rgba(255,255,255,0.45)',
-                }}
-                aria-label={`Ir para banner ${i + 1}`}
-              />
-            ))}
-          </div>
-        )}
-      </section>
-
+  // Vantagens da loja na home nova — só o que existe de verdade (parcelas vêm de Personalizar Site).
+  // Sem "X% OFF no Pix": desde a v1.86.1 o Pix do pedido cobra preço cheio e o desconto só existe
+  // quando o Maikon dá na finalização — anunciar aqui prometeria o que o site não cobra.
+  const vantagens: { icon: typeof Store; titulo: string; texto: string }[] = [
+    ...(site.maxInstallments > 1 ? [{ icon: CreditCard, titulo: `Até ${site.maxInstallments}x no cartão`, texto: 'Parcelado na retirada' }] : []),
+    { icon: Store, titulo: 'Retire na loja', texto: site.addressLine || 'Reserve pelo site' },
+    { icon: Award, titulo: 'Pontos a cada compra', texto: 'Viram desconto na loja' },
+  ]
+  // Blocos da home: a chave home-que-vende muda a ORDEM e o que aparece, não o desenho de cada um
+  const secCartoes = (
+    <>
       {/* ── 3 CARTÕES CURTOS (modelo do Maikon) ────────────────────────── */}
       <section className="px-5 pt-6 max-w-6xl mx-auto grid grid-cols-1 sm:grid-cols-3 gap-3">
         {[
@@ -575,7 +345,10 @@ export default function LandingPage() {
           </a>
         ))}
       </section>
-
+    </>
+  )
+  const secAvisos = (
+    <>
       {/* ── CARROSSEL DE AVISOS & DESTAQUES ────────────────────────────── */}
       {visibleAnnouncements.length > 0 && (
         <section className="px-5 py-8 max-w-6xl mx-auto">
@@ -670,7 +443,10 @@ export default function LandingPage() {
           </div>
         </section>
       )}
-
+    </>
+  )
+  const secTorneios = (
+    <>
       {/* ── TORNEIOS ────────────────────────────────────────────────────── */}
       <section id="eventos" className="py-16 px-5">
         <div className="max-w-6xl mx-auto">
@@ -708,25 +484,29 @@ export default function LandingPage() {
           )}
         </div>
       </section>
-
+    </>
+  )
+  const noTopo = vende ? 9 : 8   // grade de 3 (home que vende) ou 4 colunas, sempre completa no computador
+  const secProdutos = (
+    <>
       {/* ── PRODUTOS: VITRINE NOVA (grade, sem carrossel parado) ─────────── */}
-      <section id="produtos" className="py-16 px-5">
+      <section id="produtos" className={`${vende ? 'pt-8 pb-14' : 'py-16'} px-5`}>
         <div className="max-w-6xl mx-auto">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-5">
             <div>
               <p className="text-xs font-black uppercase tracking-widest mb-1.5" style={{ color: C.blue }}>{site.produtosEyebrow}</p>
-              <h2 className="text-2xl md:text-3xl font-black" style={{ color: C.navy }}>{site.produtosTitle}</h2>
-              <p className="text-sm mt-1" style={{ color: C.text }}>Cartas, acessórios e colecionáveis pra sua próxima partida.</p>
+              <h2 className={`text-2xl md:text-3xl ${vende ? 'lg:text-4xl' : ''} font-black`} style={{ color: C.navy }}>{site.produtosTitle}</h2>
+              <p className={`text-sm ${vende ? 'lg:text-base' : ''} mt-1`} style={{ color: C.text }}>Cartas, acessórios e colecionáveis pra sua próxima partida.</p>
             </div>
             {vitrine.length > 0 && (
-              <Link href="/produtos" className="inline-flex items-center gap-1 text-sm font-black shrink-0 hover:underline" style={{ color: C.blue }}>
+              <Link href="/produtos" className={`inline-flex items-center gap-1 text-sm ${vende ? 'lg:text-base' : ''} font-black shrink-0 hover:underline`} style={{ color: C.blue }}>
                 Ver todos os {vitrine.length} produtos <ChevronRight className="w-4 h-4" />
               </Link>
             )}
           </div>
 
           {/* Atalhos das categorias com mais itens — levam pra loja já filtrada */}
-          {categoriasVitrine.length > 1 && (
+          {categoriasVitrine.length > 1 && !vende && (
             <div className="flex gap-2 overflow-x-auto pb-2 mb-5" style={{ scrollbarWidth: 'none' }}>
               {categoriasVitrine.map(([cat, n]) => (
                 <Link key={cat} href={`/produtos?categoria=${encodeURIComponent(cat)}`}
@@ -749,13 +529,18 @@ export default function LandingPage() {
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
-                {vitrine.slice(0, 8).map(p => (
-                  <CartaoProduto key={p.id} p={p} C={C} onClick={() => setProductModal(p)}
-                    pix={pixDoProduto(p)} cartao={cartaoDoProduto(p)} />
+              {/* Home que vende: 3 colunas no computador (fotos maiores — figures precisam de detalhe) e 9 itens */}
+              <div className={`grid grid-cols-2 sm:grid-cols-3 ${vende ? 'gap-3 sm:gap-4 lg:gap-6' : 'lg:grid-cols-4 gap-3 sm:gap-4'}`}>
+                {vitrine.slice(0, noTopo).map((p, i) => (
+                  // 9º item some no celular (2 colunas): senão sobra um sozinho na última linha
+                  <div key={p.id} className={i === 8 ? 'max-sm:hidden flex flex-col' : 'contents'}>
+                    <CartaoProduto p={p} C={C} onClick={() => setProductModal(p)}
+                      pix={pixDoProduto(p)} cartao={cartaoDoProduto(p)} grande={vende} categoria={rotuloCategoria(p.category, categorias)}
+                      onAdd={vende && !p.hasVariants ? () => porNaSacola(p) : undefined} />
+                  </div>
                 ))}
               </div>
-              {vitrine.length > 8 && (
+              {vitrine.length > noTopo && (
                 <div className="flex justify-center mt-8">
                   <Link href="/produtos"
                     className="inline-flex items-center gap-2 text-sm font-black px-7 py-3 rounded-xl transition-all active:scale-95"
@@ -768,7 +553,168 @@ export default function LandingPage() {
           )}
         </div>
       </section>
+    </>
+  )
+  const secVitrineTopo = (
+    <>
+      {/* ── LOGO ABAIXO DO TOPO: CATEGORIAS + VANTAGENS (home que vende) ── */}
+      {/* Com vitrines as categorias saem ("está duplicada, deixa só na segunda página" — Maikon, 17/11) */}
+      <section className="px-5 pt-6 max-w-6xl mx-auto">
+        {categoriasVitrine.length > 1 && !vitrines && (
+          <nav aria-label="Categorias" className="flex gap-2 overflow-x-auto pb-1 -mx-5 px-5 sm:mx-0 sm:px-0 sm:flex-wrap" style={{ scrollbarWidth: 'none' }}>
+            <Link href="/produtos"
+              className="shrink-0 inline-flex items-center gap-1.5 text-sm lg:text-base font-black px-4 lg:px-5 py-2.5 lg:py-3 rounded-full transition-all active:scale-95"
+              style={{ backgroundColor: site.colorHero, color: '#FFFFFF' }}>
+              <ShoppingBag className="w-4 h-4" /> Tudo
+            </Link>
+            {categoriasVitrine.map(([cat, n]) => (
+              <Link key={cat} href={`/produtos?categoria=${encodeURIComponent(cat)}`}
+                className="shrink-0 inline-flex items-center gap-1.5 text-sm lg:text-base font-bold px-4 lg:px-5 py-2.5 lg:py-3 rounded-full border transition-colors hover:opacity-80"
+                style={{ backgroundColor: C.card, borderColor: C.border, color: C.navy }}>
+                {cat} <span className="text-xs lg:text-sm" style={{ color: C.text }}>{n}</span>
+              </Link>
+            ))}
+          </nav>
+        )}
+        {/* Vantagens: só o que a loja oferece de verdade (parcelas saem de Personalizar Site).
+            2 ou 3 itens: no desktop uma coluna por item; no celular o último ímpar ocupa a linha toda */}
+        <ul className={`${vitrines ? '' : 'mt-4'} grid grid-cols-2 ${vantagens.length === 2 ? 'lg:grid-cols-2' : 'lg:grid-cols-3'} gap-2 sm:gap-3`}>
+          {vantagens.map(({ icon: Icon, titulo, texto }) => (
+            <li key={titulo} className="flex items-center gap-3 p-3 lg:p-4 rounded-2xl border min-w-0 max-lg:last:odd:col-span-2" style={{ backgroundColor: C.card, borderColor: C.border }}>
+              <span className="w-9 h-9 lg:w-11 lg:h-11 rounded-xl flex items-center justify-center shrink-0" style={{ backgroundColor: `${C.blue}18` }}>
+                <Icon className="w-[18px] h-[18px] lg:w-[22px] lg:h-[22px]" style={{ color: C.blue }} />
+              </span>
+              <span className="min-w-0">
+                <span className="block text-[13px] lg:text-base font-black leading-tight" style={{ color: C.navy }}>{titulo}</span>
+                <span className="block text-xs lg:text-sm mt-0.5 leading-snug line-clamp-2" style={{ color: C.text }}>{texto}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </>
+  )
+  // ── Home com vitrines (chave home-vitrines) ─────────────────────────────────
+  const temCampeonatos = !loading && championships.length > 0
+  const proximoCampeonato = [...championships].sort((a, b) => a.startDate.localeCompare(b.startDate))[0]
+  // Mais vendidos: a ordem vem da API; só entra o que está na vitrine (ativo, com estoque, no site)
+  const porId = new Map(vitrine.map(p => [p.id, p]))
+  const maisVendidos = maisVendidosIds.map(id => porId.get(id)).filter((p): p is Product => !!p).slice(0, 4)
+  // Novidades: cadastrados nos últimos 30 dias (selo "Novo"), os mais novos primeiro
+  const novidades = vitrine.filter(p => ehNovidade(p))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 4)
 
+  const secAgenda = (
+    <>
+      {/* ── AGENDA DA COMUNIDADE (modelo do Maikon, 17/11) ─────────────────────
+          Aparece sempre: sem campeonato marcado, antes sobrava o bloco branco "Nenhum evento agendado". */}
+      <section id="agenda" className="px-5 pt-10 max-w-6xl mx-auto scroll-mt-24">
+        {/* Sem a lista de torneios mais abaixo, o #eventos do menu ("Torneios") cai aqui */}
+        {!temCampeonatos && <span id="eventos" className="block scroll-mt-24" aria-hidden />}
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 mb-5">
+          <div>
+            <p className="text-xs font-black uppercase tracking-widest mb-1.5" style={{ color: C.blue }}>Agenda da comunidade</p>
+            <h2 className="text-2xl md:text-3xl lg:text-4xl font-black" style={{ color: C.navy }}>Campeonatos &amp; eventos</h2>
+            <p className="text-sm lg:text-base mt-1" style={{ color: C.text }}>Acompanhe as novidades da loja e fique por dentro dos próximos encontros.</p>
+          </div>
+          <span className="self-start md:self-auto inline-flex items-center gap-2 text-xs font-bold px-3.5 py-2 rounded-full"
+            style={{ backgroundColor: mixHex(C.yellow, C.card, isDark ? 0.8 : 0.55), color: isDark ? C.navy : '#5C4500' }}>
+            <CalendarDays className="w-4 h-4" /> Horários e inscrições direto com a loja
+          </span>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 lg:gap-4">
+          {[
+            {
+              icon: Trophy, titulo: 'Campeonato semanal', etiqueta: 'Toda semana', cheio: true,
+              texto: proximoCampeonato
+                ? `Próximo: ${proximoCampeonato.name} — ${dataHoraBR(proximoCampeonato.startDate)}.`
+                : 'A próxima rodada, o horário e as informações de inscrição ficam por aqui.',
+              cta: 'Ver programação', href: temCampeonatos ? '#eventos' : '/liga',
+            },
+            { icon: Star, titulo: 'Liga mensal', etiqueta: 'Todo mês', cheio: false,
+              texto: 'Acompanhe as etapas, a pontuação e o ranking da temporada.', cta: 'Ver etapas', href: '/liga' },
+            { icon: Award, titulo: 'Torneios especiais', etiqueta: 'Fique de olho', cheio: false,
+              texto: 'Eventos maiores e campeonatos com premiação, avisados com antecedência.', cta: 'Acompanhar agenda',
+              href: temCampeonatos ? '#eventos' : '/liga' },
+          ].map(({ icon: Icon, titulo, etiqueta, cheio, texto, cta, href }) => (
+            <a key={titulo} href={href}
+              className="group flex flex-col gap-3 p-5 lg:p-6 rounded-2xl border transition-all hover:-translate-y-0.5"
+              style={cheio
+                ? { background: `linear-gradient(140deg, ${PALETA_MAIKON.blue2}, ${PALETA_MAIKON.blue} 55%, ${PALETA_MAIKON.deep})`, borderColor: 'transparent', boxShadow: PALETA_MAIKON.sombra }
+                : { backgroundColor: C.card, borderColor: C.border, boxShadow: isDark ? undefined : PALETA_MAIKON.sombra }}>
+              <div className="flex items-start justify-between gap-3">
+                <span className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0"
+                  style={{ backgroundColor: cheio ? 'rgba(255,255,255,0.16)' : `${C.blue}14` }}>
+                  <Icon className="w-5 h-5" style={{ color: cheio ? '#FFFFFF' : C.blue }} />
+                </span>
+                <span className="text-[10px] lg:text-[11px] font-black uppercase tracking-wide px-2.5 py-1 rounded-full"
+                  style={{ backgroundColor: PALETA_MAIKON.yellow, color: '#3D2E00' }}>{etiqueta}</span>
+              </div>
+              <div className="flex-1">
+                <p className="text-base lg:text-lg font-black leading-tight" style={{ color: cheio ? '#FFFFFF' : C.navy }}>{titulo}</p>
+                <p className="text-sm mt-1 leading-snug" style={{ color: cheio ? 'rgba(255,255,255,0.82)' : C.text }}>{texto}</p>
+              </div>
+              <span className="inline-flex items-center gap-1 text-sm font-black group-hover:gap-2 transition-all"
+                style={{ color: cheio ? PALETA_MAIKON.yellow : C.blue }}>
+                {cta} <ChevronRight className="w-4 h-4" />
+              </span>
+            </a>
+          ))}
+        </div>
+      </section>
+    </>
+  )
+
+  /** Vitrine curta da home (Mais vendidos / Novidades): 2 colunas no celular, 4 no computador. */
+  function vitrineCurta(id: string, icone: typeof Flame, eyebrow: string, titulo: string, texto: string, lista: Product[]) {
+    if (lista.length === 0) return null
+    const Icone = icone
+    return (
+      <section id={id} className="px-5 pb-14 scroll-mt-24">
+        <div className="max-w-6xl mx-auto">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-5">
+            <div>
+              <p className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-widest mb-1.5" style={{ color: C.blue }}>
+                <Icone className="w-3.5 h-3.5" /> {eyebrow}
+              </p>
+              <h2 className="text-2xl md:text-3xl lg:text-4xl font-black" style={{ color: C.navy }}>{titulo}</h2>
+              <p className="text-sm lg:text-base mt-1" style={{ color: C.text }}>{texto}</p>
+            </div>
+            <Link href="/produtos" className="inline-flex items-center gap-1 text-sm lg:text-base font-black shrink-0 hover:underline" style={{ color: C.blue }}>
+              Ver todos <ChevronRight className="w-4 h-4" />
+            </Link>
+          </div>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-5">
+            {lista.map(p => (
+              <CartaoProduto key={p.id} p={p} C={C} onClick={() => setProductModal(p)}
+                pix={pixDoProduto(p)} cartao={cartaoDoProduto(p)} grande categoria={rotuloCategoria(p.category, categorias)}
+                onAdd={!p.hasVariants ? () => porNaSacola(p) : undefined} />
+            ))}
+          </div>
+        </div>
+      </section>
+    )
+  }
+  const secMaisVendidos = vitrineCurta('mais-vendidos', Flame, 'Os queridinhos da loja', 'Mais vendidos',
+    'O que mais saiu no balcão e nas mesas nos últimos 3 meses.', maisVendidos)
+  const secNovidades = vitrineCurta('novidades', Sparkles, 'Acabou de chegar', 'Novidades',
+    'Produtos que entraram na loja nos últimos 30 dias.', novidades)
+
+  // Sem torneio marcado a seção some na home nova (o "Nenhum evento agendado" só tomava espaço)
+  // Com vitrines a agenda fica sempre, então o #eventos sempre tem pra onde ir
+  const mostraTorneios = !vende || vitrines || loading || championships.length > 0
+  // Sem a seção, os links "Torneios"/"Ver Eventos" do menu (#eventos, ou /#eventos de outra página)
+  // não levariam a lugar nenhum: vão pra Liga, como o "Ver campeonatos" do topo (revisão do PR #170)
+  useEffect(() => {
+    if (mostraTorneios) return
+    const irPraLiga = () => { if (window.location.hash === '#eventos') router.replace('/liga') }
+    irPraLiga()
+    window.addEventListener('hashchange', irPraLiga)
+    return () => window.removeEventListener('hashchange', irPraLiga)
+  }, [mostraTorneios, router])
+
+  const secPontos = (
+    <>
       {/* ── PONTOS / FIDELIDADE ─────────────────────────────────────────── */}
       <section id="pontos" className="py-16 px-5 border-t" style={{ borderColor: C.border }}>
         <div className="max-w-6xl mx-auto">
@@ -828,6 +774,206 @@ export default function LandingPage() {
           </div>
         </div>
       </section>
+    </>
+  )
+
+  return (
+    <div className={`site-shell min-h-screen ${uniforme ? 'home-uniforme' : ''}`} style={{ backgroundColor: C.bg, color: C.navy }}>
+      {/* Retematiza os cantos (cards/botões/imagens) sem precisar editar cada className —
+          [class~=...] só bate o token exato "rounded-xl" etc, então variantes responsivas
+          (sm:rounded-2xl) e direcionais (rounded-t-3xl, usadas nos modais de bottom-sheet)
+          ficam de fora de propósito, senão quebraria o desenho deles. */}
+      <style dangerouslySetInnerHTML={{ __html: `
+        .site-shell [class~="rounded-md"]  { border-radius: ${radius.md} !important; }
+        .site-shell [class~="rounded-lg"]  { border-radius: ${radius.lg} !important; }
+        .site-shell [class~="rounded-xl"]  { border-radius: ${radius.xl} !important; }
+        .site-shell [class~="rounded-2xl"] { border-radius: ${radius.twoXl} !important; }
+      ` }} />
+
+      {/* ── MENU (o mesmo de Produtos, produto e Sacola — components/loja/MenuLoja) ── */}
+      {/* Home que vende: cabeçalho em 3 tons (faixa mais escura, menu, topo no azul da marca) —
+          "aqui ficou tudo da mesma cor, eles ficam grudados" (Maikon, 16/11) */}
+      <MenuLoja site={site} isDark={isDark} onToggleDark={toggleDark} naHome
+        corFaixa={vende || uniforme ? undefined : mixHex(site.colorHero, '#000000', 0.5)} />
+
+      {/* ── HERO + CAROUSEL DE FUNDO ───────────────────────────────────── */}
+      <section
+        className={`relative pt-16 overflow-hidden rounded-b-[2rem] md:rounded-b-[2.75rem]`}
+        style={faixa ? { paddingTop: 64 + faixa } : undefined}
+        onMouseEnter={() => { bannerPaused.current = true }}
+        onMouseLeave={() => { bannerPaused.current = false }}
+        onTouchStart={() => { bannerPaused.current = true }}
+        onTouchEnd={() => { bannerPaused.current = false }}
+      >
+        {/* Fundo: banners rotativos ou gradiente padrão */}
+        {heroBanners.length > 0 ? (
+          <>
+            {heroBanners.map((banner, i) => (
+              <div
+                key={banner.id}
+                className="absolute inset-0 transition-opacity duration-1000"
+                style={{ opacity: i === bannerIdx ? 1 : 0 }}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={fotoLeve(banner.imageUrl, 1280)} alt="" className="w-full h-full object-cover" fetchPriority={i === 0 ? 'high' : 'low'} />
+              </div>
+            ))}
+            {/* Overlay escuro — mais forte à esquerda (onde fica o texto do site) e mais
+                fraco à direita, pra não apagar o texto que já vem desenhado na imagem do banner */}
+            <div className="absolute inset-0 bg-gradient-to-r from-black/55 via-black/25 to-black/10" />
+          </>
+        ) : (
+          // Topo inteiro no azul da barra do menu (pedido do Taino, 04/11): sem degradê mais claro embaixo dela
+          <div className="absolute inset-0" style={{ background: vende ? heroVende : uniforme ? navBg : heroGradient }}>
+            {(!uniforme || vende) && (
+              // Anéis de fundo do mockup (também no modelo de 16/11): só decoração, não pegam clique
+              <div className="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden>
+                <div className="absolute -right-24 top-1/2 -translate-y-1/2 w-[34rem] h-[34rem] rounded-full border border-white/10" />
+                <div className="absolute -right-4 top-1/2 -translate-y-1/2 w-[24rem] h-[24rem] rounded-full border border-white/10 bg-white/[0.03]" />
+                <div className="absolute -left-32 -bottom-40 w-96 h-96 rounded-full bg-white/[0.04] blur-2xl" />
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Conteúdo do hero — por cima do fundo */}
+        <div className={`relative z-10 max-w-6xl mx-auto px-5 ${vitrines ? 'py-9 md:py-8' : vende ? 'py-10 md:py-14' : uniforme ? 'py-10 md:py-14' : 'py-20 md:py-24'}`}>
+          <div className="flex flex-col items-center gap-8 md:gap-12 md:flex-row">
+
+            {/* Texto à esquerda, arte à direita (no celular a arte sai na home que vende) */}
+            <div className="flex-1 text-center md:text-left">
+              {site.heroEyebrow && (
+                <span className={`inline-flex items-center gap-2 mb-5 px-3 sm:px-3.5 py-1.5 rounded-full border ${vende ? 'text-[11px] sm:text-xs lg:text-sm lg:px-4 lg:py-2' : 'text-[10px] sm:text-[11px] md:text-xs'} font-black uppercase tracking-[0.06em] sm:tracking-[0.14em] whitespace-nowrap`}
+                  style={{ color: '#FFFFFF', borderColor: 'rgba(255,255,255,0.22)', backgroundColor: 'rgba(255,255,255,0.10)' }}>
+                  <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: C.yellow }} />
+                  {site.heroEyebrow}
+                </span>
+              )}
+              {vende ? (
+                // Chamada pra ação no lugar do nome da loja (que já está no menu) — o letreiro do modelo
+                // que o Maikon mandou: "fica mais visual, a pessoa vê melhor o que a loja trabalha"
+                <h1 className={`${vitrines ? 'text-[2.5rem] sm:text-5xl lg:text-6xl mb-4' : 'text-[2.75rem] sm:text-6xl xl:text-7xl mb-5'} font-black leading-[1.05] tracking-tight max-w-3xl mx-auto md:mx-0`} style={{ color: '#FFFFFF' }}>
+                  {/* Quebra depois de "seu", como no modelo (só do tablet pra cima; no celular quebra sozinho) */}
+                  {TITULO_VENDE.linha1}<br className="hidden sm:block" />{' '}{TITULO_VENDE.antes}<span style={{ color: C.yellow }}>{TITULO_VENDE.destaque}</span>{TITULO_VENDE.depois}
+                </h1>
+              ) : (
+                <h1 className={`${uniforme ? 'text-4xl md:text-5xl' : 'text-4xl md:text-5xl lg:text-6xl'} font-black mb-4 leading-tight`}>
+                  <span style={{ color: C.yellow }}>{heroFirstWord}</span>
+                  {heroRest && <>{' '}<span style={{ color: corTituloHero }}>{heroRest}</span></>}
+                </h1>
+              )}
+              <p className={vitrines
+                  ? 'text-base sm:text-lg lg:text-xl font-semibold max-w-xl mx-auto md:mx-0 mb-7 leading-relaxed'
+                  : vende
+                  ? 'text-lg sm:text-xl lg:text-[1.375rem] font-semibold max-w-2xl mx-auto md:mx-0 mb-8 leading-relaxed'
+                  : 'text-base md:text-lg max-w-md mb-8 leading-relaxed'}
+                style={{ color: vende ? 'rgba(255,255,255,0.92)' : '#ffffff' }}>
+                {site.heroSubtitle}
+              </p>
+
+              {vende ? (
+                // Os dois botões do modelo do Maikon (16/11). Sem torneio marcado a seção de torneios
+                // some, então o "Ver campeonatos" leva pra Liga (onde ficam os campeonatos do mês).
+                <div className="flex flex-col sm:flex-row gap-3 justify-center md:justify-start">
+                  <Link href="/produtos"
+                    className="inline-flex items-center justify-center gap-2 font-black lg:text-lg px-7 py-3.5 rounded-xl transition-all hover:brightness-105 active:scale-95"
+                    style={{ backgroundColor: C.yellow, color: site.colorNavy, boxShadow: `0 10px 28px -8px rgba(0,0,0,0.35)` }}>
+                    Explorar produtos <span aria-hidden>→</span>
+                  </Link>
+                  <a href={vitrines ? '#agenda' : championships.length > 0 ? '#eventos' : '/liga'}
+                    className="inline-flex items-center justify-center gap-2 font-bold lg:text-lg px-7 py-3.5 rounded-xl border transition-all hover:bg-white/10"
+                    style={{ borderColor: 'rgba(255,255,255,0.55)', color: '#FFFFFF' }}>
+                    Ver campeonatos
+                  </a>
+                </div>
+              ) : (
+                <div className="flex flex-col sm:flex-row gap-3 justify-center md:justify-start">
+                  <a href="#eventos"
+                    className="inline-flex items-center justify-center gap-2 font-black px-7 py-3.5 rounded-xl transition-all active:scale-95"
+                    style={{ backgroundColor: C.yellow, color: site.colorNavy, boxShadow: `0 8px 28px rgba(255,228,94,0.22)` }}>
+                    <Trophy className="w-5 h-5" /> {site.ctaVerTorneiosLabel} →
+                  </a>
+                  <Link href="/produtos"
+                    className="inline-flex items-center justify-center gap-2 font-semibold px-7 py-3.5 rounded-xl border transition-all hover:border-white/30 hover:text-white"
+                    style={{ borderColor: 'rgba(255,255,255,0.35)', color: 'rgba(255,255,255,0.85)' }}>
+                    <ShoppingBag className="w-5 h-5" /> {site.ctaVerProdutosLabel}
+                  </Link>
+                </div>
+              )}
+            </div>
+
+            {/* Logo principal — usa a logo configurada em Personalizar Site; sem uma, mantém o
+                arquivo padrão original pra não quebrar o visual de quem nunca configurou nada. */}
+            {/* Home que vende: o mascote (logo de Personalizar Site) à direita, como no modelo; no celular ele
+                sai (empurrava os produtos 1 tela e meia pra baixo). O "rostinho" que saiu em 16/11 era o do menu. */}
+            {/* Com vitrines a arte tem 390px de altura: "com 448 o banner fica muito grande" (Maikon, 17/11) */}
+            <div className={`relative shrink-0 w-full ${vitrines
+              ? 'hidden md:flex md:max-w-[17rem] lg:max-w-[26rem] h-[20rem] lg:h-[390px] items-center justify-center'
+              : vende ? 'hidden md:flex md:max-w-[16rem] lg:max-w-[20rem] h-[22rem] lg:h-[28rem] items-center justify-center' : 'max-w-xs sm:max-w-sm md:max-w-md'}`}>
+              {(!vende || siteCarregado) && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={fotoLeve(heroImagem, 960) ?? heroImagem}
+                  alt={site.siteName}
+                  className={`object-contain drop-shadow-[0_16px_48px_rgba(0,0,0,0.5)] ${vende ? 'w-full h-full animate-fade-in' : uniforme ? 'w-full h-auto max-h-[min(52vh,24rem)]' : 'w-full h-auto'}`}
+                />
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Setas prev/next — só com múltiplos banners */}
+        {heroBanners.length > 1 && (
+          <>
+            <button
+              onClick={() => setBannerIdx(i => (i - 1 + heroBanners.length) % heroBanners.length)}
+              className="absolute left-3 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full flex items-center justify-center transition-colors"
+              style={{ background: 'rgba(0,0,0,0.40)', backdropFilter: 'blur(6px)' }}
+              aria-label="Banner anterior"
+            >
+              <ChevronLeft className="w-5 h-5 text-white" />
+            </button>
+            <button
+              onClick={() => setBannerIdx(i => (i + 1) % heroBanners.length)}
+              className="absolute right-3 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full flex items-center justify-center transition-colors"
+              style={{ background: 'rgba(0,0,0,0.40)', backdropFilter: 'blur(6px)' }}
+              aria-label="Próximo banner"
+            >
+              <ChevronRight className="w-5 h-5 text-white" />
+            </button>
+          </>
+        )}
+
+        {/* Dots — só com múltiplos banners */}
+        {heroBanners.length > 1 && (
+          <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 flex gap-1.5">
+            {heroBanners.map((_, i) => (
+              <button
+                key={i}
+                onClick={() => setBannerIdx(i)}
+                className="h-1.5 rounded-full transition-all duration-300"
+                style={{
+                  width: i === bannerIdx ? '24px' : '6px',
+                  background: i === bannerIdx ? '#FFE45E' : 'rgba(255,255,255,0.45)',
+                }}
+                aria-label={`Ir para banner ${i + 1}`}
+              />
+            ))}
+          </div>
+        )}
+      </section>
+
+      {eventosNoTopo
+        // Pedido do Taino de 19/11: torneios (os dias) e pontos logo depois da agenda, antes das vitrines
+        ? <>{secCartoes}{secAgenda}{temCampeonatos && secTorneios}{secPontos}{secVitrineTopo}{secProdutos}{secMaisVendidos}{secNovidades}{secAvisos}</>
+        : vitrines
+        // Modelo do Maikon de 17/11: cartões e agenda logo abaixo do topo, depois vantagens e as vitrines
+        ? <>{secCartoes}{secAgenda}{secVitrineTopo}{secProdutos}{secMaisVendidos}{secNovidades}{secAvisos}{temCampeonatos && secTorneios}</>
+        : vende
+        ? <>{secVitrineTopo}{secProdutos}{secAvisos}{mostraTorneios && secTorneios}</>
+        : <>{secCartoes}{secAvisos}{secTorneios}{secProdutos}</>}
+
+      {!eventosNoTopo && secPontos}
 
       {/* ── CHAMADA "QUERO JOGAR" (modelo do Maikon) ──────────────────────── */}
       <section className="px-5 pb-16">
@@ -841,7 +987,7 @@ export default function LandingPage() {
               Conheça os campeonatos semanais e faça parte da comunidade do {site.siteName}.
             </p>
           </div>
-          <a href="#eventos"
+          <a href={mostraTorneios ? '#eventos' : '/liga'}
             className="shrink-0 inline-flex items-center gap-2 font-black text-sm px-6 py-3 rounded-xl transition-all active:scale-95"
             style={{ backgroundColor: site.colorHero, color: '#FFFFFF', boxShadow: `0 10px 24px -10px ${site.colorHero}` }}>
             Quero jogar →
@@ -857,7 +1003,8 @@ export default function LandingPage() {
           <div className="flex flex-col md:flex-row items-center justify-between gap-6 mb-6">
             {/* Logo */}
             <div className="flex items-center gap-2.5">
-              <img src={site.logoUrl || '/logo-maikon-128.png'} alt={site.siteName} className="h-8 w-auto object-contain" />
+              {/* Visual novo: sem o logo (é o mascote de IA), igual ao menu */}
+              {!uniforme && <img src={site.logoUrl || '/logo-maikon-128.png'} alt={site.siteName} className="h-8 w-auto object-contain" />}
               <div>
                 <p className="font-black text-sm leading-tight" style={{ color: F.navy }}>{site.siteName}</p>
                 <p className="text-[10px]" style={{ color: F.text }}>{site.addressLine}</p>
@@ -921,10 +1068,13 @@ export default function LandingPage() {
         </a>
       )}
 
+      {/* Aviso depois do "+ Sacola" — com atalho pra Sacola */}
+      <AvisoSacola nome={naSacola} />
+
       {/* ── MODAIS ──────────────────────────────────────────────────────── */}
       {annModal      && <AnnouncementModal ann={annModal}               onClose={() => setAnnModal(null)}      C={C} />}
       {productModal  && <ProductModal      product={productModal}       onClose={() => setProductModal(null)}  C={C} pix={pixDoProduto(productModal)} />}
-      {registerModal && <RegisterModal     championship={registerModal} onClose={() => setRegisterModal(null)} C={C} whatsapp={site.whatsappNumber} contactPersonName={site.contactPersonName} />}
+      {registerModal && <RegisterModal     championship={registerModal} onClose={() => { setRegisterModal(null); if (voltarProCliente) router.replace('/cliente') }} C={C} whatsapp={site.whatsappNumber} contactPersonName={site.contactPersonName} />}
     </div>
   )
 }
@@ -1442,6 +1592,17 @@ function RegisterModal({ championship, onClose, C, whatsapp, contactPersonName }
           <div>
             <h3 className="font-black text-lg" style={{ color: C.navy }}>Inscrição</h3>
             <p className="text-sm mt-0.5" style={{ color: C.text }}>{championship.name}</p>
+            {/* Quando, quanto e quantas vagas: a janela só mostrava o nome (teste do fluxo, 06/11) */}
+            <p className="text-xs font-bold mt-1.5" style={{ color: C.navy }}>
+              {dataHoraBR(championship.startDate)}
+              {' · '}{temTaxa ? taxaFmt : 'Grátis'}
+              {championship.maxParticipants
+                ? (() => {
+                    const livres = Math.max(0, championship.maxParticipants - (championship.participantCount ?? 0))
+                    return ` · ${livres} ${livres === 1 ? 'vaga livre' : 'vagas livres'} de ${championship.maxParticipants}`
+                  })()
+                : ''}
+            </p>
           </div>
           <button onClick={onClose} className="p-1 transition-colors" style={{ color: C.text }}>
             <X className="w-5 h-5" />

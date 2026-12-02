@@ -26,6 +26,7 @@ Este README é escrito à mão — o script não mexe nele. Quando descobrir uma
 |---|---|---|
 | API (C#/.NET 10) | `CardGameStore/` | Controllers em `Controllers/` (só HTTP), regra de negócio nos serviços (`Services/`). Ver "Camadas da API" abaixo |
 | Front (Next.js 15, React 19) | `frontend/` | Telas em `app/`, peças reutilizáveis em `components/`, chamadas à API em `lib/api/` (um arquivo por assunto; as telas importam de `@/lib/api`) |
+| App da Liga (Flutter) | `mobile/` | Android; usa a mesma API com cookies (`lib/api/api.dart`). Endpoint que o app chama não pode mudar de forma sem atualizar o app |
 | Banco principal | PostgreSQL | Modelos em `CardGameStore/Models/PostgreSQL/`, configuração em `Data/AppDbContext.cs` |
 | Vendas do balcão | MongoDB | `Models/MongoDB/VendaAvulsa.cs` |
 | Testes | `tests/unit/CardGameStore.Tests/` | `dotnet test tests/unit/CardGameStore.Tests` (SQLite em memória) |
@@ -195,7 +196,9 @@ no `ChampionshipController`; rodadas e partidas ficam em `Services/Liga/` (`Suic
 
 ### Liga Mensal
 - Regra em `Services/Liga/LigaMensalService.cs` (controller só recebe e responde); testes em `LigaMensalServiceTests`.
-- Pontos 10/7/5/3/1 por `Placement`; o mês é o de Brasília. A liguinha soma sozinha ao encerrar
+- Pontos por `Placement` em `Services/Liga/RegraDePontosLiga.cs`: 11/8/6/4/1 desde novembro/2026 (chave
+  `liga-ponto-participacao`; desligada, volta 10/7/5/3/1 em todos os meses); desempate por etapas jogadas e
+  depois etapas vencidas. O mês é o de Brasília. A liguinha soma sozinha ao encerrar
   (teste `TorneioEncerrado_SomaNaLigaMensal_ComOsPontosDaColocacao`).
 - Uma linha **por jogador** (id), não por nome; lançamento manual entra no jogador de mesmo nome só se houver um.
   Chave `liga-mensal-por-jogador` (fallback: o cálculo antigo por nome).
@@ -226,10 +229,17 @@ Em `CardGameStore/Program.cs`, seção 6. Regras que já quebraram:
   (prod: `GOOGLE_CLIENT_ID` no `.env` da VPS). Só clientes; liga a conta pelo e-mail verificado (`users.google_sub`).
 - **QR Code da mesa** (`QuickLoginAsync`): nunca entra em conta com senha nem da equipe, exige WhatsApp (e CPF, se o
   cadastro tiver) iguais ao cadastro e não sobrescreve nada. Quem tem senha abre comanda por `POST /api/comanda/abrir-na-mesa`.
+- **Comanda pela conta** (sem QR, v1.101.0): `Services/Comandas/ComandaPelaContaService.cs`, chave `comanda-pela-conta`.
+  A trava "Só abre na loja" fica em `site_config` com `[JsonIgnore]`: o `GET /api/site-config` é público e não pode
+  mostrar a localização da loja. Quem lê e grava é `/api/site-config/trava-local`, só o dono. A posição do cliente não é gravada.
 - Teste: `python scripts/carga-liguinha.py --jogadores 32` (só localhost; cria e apaga o campeonato de teste).
 
 ### Notificações pro cliente/admin
 - Sininho: tabela `notifications` (`Models/PostgreSQL/Notification.cs`).
+- Aviso pra loja (pedido, fila, Pix do site): mande por `EquipeDaLoja.QuemRecebeAsync` + `EquipeDaLoja.Avisar`
+  (`Services/Implementations/EquipeDaLoja.cs`), nunca filtrando `Role == Admin` na mão — com a chave `avisos-pra-equipe`
+  ligada, operador com a permissão (padrão: Pré-vendas/`estoque`) recebe junto. No painel, o sininho é
+  `components/admin/AvisosDaLoja.tsx` (uma consulta só a cada 30 s, aviso de tela pro que chegou).
 - Push no celular: `IPushService`. E-mail: `IEmailService` (`EmailService.cs`).
 - WhatsApp: não há envio automático (o WhatsApp automático saiu em 26/10/2026, tag `arquivo/whatsapp-v1.72.0`); o admin manda pelo próprio celular com o texto pronto (`wa.me`).
 
@@ -251,7 +261,7 @@ Em `CardGameStore/Program.cs`, seção 6. Regras que já quebraram:
 | PR, main e toda segunda | varredura de segurança do código (C# e TS) | `.github/workflows/codeql.yml` |
 | Toda semana | PRs de atualização de dependências (agrupados) | `.github/dependabot.yml` |
 | `main` | só entra por PR com o CI verde; sem push direto nem `--force` (vale pro admin também) | proteção de branch |
-| Deploy | **sobe sozinho** quando o CI do `main` passa, sem aprovação desde 03/11 (merge = produção; também dá pra rodar à mão; deploy novo cancela os antigos na fila); só sobe a última versão do `main` com CI verde; `update.sh` faz **backup dos bancos antes** (sem backup, sem deploy), troca sem queda, e o vigia mede pedido a pedido; depois `/health` e smoke | `.github/workflows/deploy.yml`, `deploy/update.sh`, `deploy/rollout.sh` |
+| Deploy | **sobe sozinho** quando o CI do `main` passa (o ambiente `producao` está sem revisor desde 03/11/2026: merge = produção; pôr um revisor lá volta a exigir aprovação; também dá pra rodar à mão); só sobe a última versão do `main` com CI verde; `update.sh` faz **backup dos bancos antes** (sem backup, sem deploy), troca sem queda, e o vigia mede pedido a pedido; depois `/health` e smoke | `.github/workflows/deploy.yml`, `deploy/update.sh`, `deploy/rollout.sh` |
 | Produção | **robô de smoke a cada 30 min**; se cair, abre alerta (issue `smoke`, chega por e-mail) e fecha quando volta | `.github/workflows/smoke.yml`, `scripts/smoke.py` |
 | Repositório | varredura de segredos com bloqueio do push; alertas e correções automáticas de dependências | configuração do GitHub |
 

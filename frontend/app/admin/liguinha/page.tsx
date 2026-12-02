@@ -94,6 +94,8 @@ export default function CentralLiguinhaPage() {
     && modalidadeDe(c) === 'Liga').length
   const agora = ordenada.filter(emJogo)
   const lider = liga?.ranking[0]
+  // Empatados em tudo dividem a posição: com empate no topo, todos os líderes
+  const lideres = liga?.ranking.filter(l => l.position === 1).map(l => l.playerName).join(' e ')
 
   const FILTROS: { f: Filtro; rotulo: string }[] = [
     { f: 'todos', rotulo: 'Todos' }, { f: 'andamento', rotulo: 'Em andamento' }, { f: 'inscricoes', rotulo: 'Inscrições' },
@@ -117,7 +119,7 @@ export default function CentralLiguinhaPage() {
           detalhe={agora[0] ? `${agora[0].name} · rodada ${agora[0].rodadaAtual}` : 'nenhum torneio rodando'} />
         <Numero icone={<CalendarDays className="w-3.5 h-3.5" />} rotulo="Etapas no mês" valor={etapasNoMes}
           detalhe={liga?.mesLabel} />
-        <Numero icone={<Crown className="w-3.5 h-3.5" />} rotulo="Líder da Liga" valor={lider?.playerName ?? '—'}
+        <Numero icone={<Crown className="w-3.5 h-3.5" />} rotulo="Líder da Liga" valor={lideres || '—'}
           detalhe={lider ? `${lider.totalPoints} pts` : 'sem pontos no mês'} />
         <Numero icone={<Users className="w-3.5 h-3.5" />} rotulo="Jogadores na Liga" valor={liga?.ranking.length ?? 0}
           detalhe="pontuaram no mês" />
@@ -213,11 +215,11 @@ export default function CentralLiguinhaPage() {
             <p className="text-sm text-gray-400">Ninguém pontuou ainda neste mês. Encerre um torneio ou lance uma etapa de fora.</p>
           ) : (
             <ol className="space-y-1.5">
-              {liga.ranking.slice(0, 10).map((l, i) => (
+              {liga.ranking.slice(0, 10).map(l => (
                 <li key={l.userId} className="flex items-center gap-3 text-sm">
                   <span className={clsx('w-6 h-6 rounded-md flex items-center justify-center text-[11px] font-bold shrink-0',
-                    i === 0 ? 'bg-yellow-400 text-yellow-950' : i === 1 ? 'bg-gray-300 text-gray-900' : i === 2 ? 'bg-amber-600 text-white' : 'text-gray-400')}>
-                    {i + 1}
+                    l.position === 1 ? 'bg-yellow-400 text-yellow-950' : l.position === 2 ? 'bg-gray-300 text-gray-900' : l.position === 3 ? 'bg-amber-600 text-white' : 'text-gray-400')}>
+                    {l.position}
                   </span>
                   <span className="flex-1 min-w-0 text-white truncate">{l.playerName}</span>
                   <span className="text-xs text-gray-500 shrink-0">{l.eventsPlayed} etapa{l.eventsPlayed === 1 ? '' : 's'}</span>

@@ -2,6 +2,7 @@
 import { useEffect, useState, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { X, Keyboard } from 'lucide-react'
+import { haModalAberto } from '@/lib/useDispensarModal'
 
 interface Shortcut {
   key: string
@@ -19,6 +20,7 @@ const SHORTCUTS: Shortcut[] = [
   { key: 'f', label: 'F', description: 'Financeiro',                  category: 'Navegação' },
   { key: 'r', label: 'R', description: 'Relatórios',                  category: 'Navegação' },
   { key: 'a', label: 'A', description: 'Campeonatos',                 category: 'Navegação' },
+  { key: 'k', label: 'Ctrl K ou /', description: 'Procurar no menu', category: 'Geral' },
   { key: '?', label: '?', description: 'Mostrar / esconder esta ajuda', category: 'Geral'    },
   { key: 'Escape', label: 'Esc', description: 'Fechar modal ou painel aberto', category: 'Geral' },
 ]
@@ -67,8 +69,9 @@ export default function KeyboardShortcutsOverlay() {
       return
     }
 
-    // Atalhos de navegação — apenas fora de campos de texto
-    if (isTyping || e.ctrlKey || e.metaKey || e.altKey) return
+    // Atalhos de navegação — apenas fora de campos de texto e sem modal aberto (digitar o
+    // nome de um produto sem foco na busca tirava o caixa da venda no meio)
+    if (isTyping || e.ctrlKey || e.metaKey || e.altKey || haModalAberto()) return
 
     const dest = NAV_MAP[e.key.toLowerCase()]
     if (dest) {

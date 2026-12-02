@@ -76,9 +76,32 @@ public class VendaAvulsaRequest
     [System.Text.Json.Serialization.JsonIgnore] // só o back preenche (homologação/pagamento); o PDV não manda
     public bool ProductIsPreVenda { get; set; }
 
+    /// <summary>Cobrança Pix do PDV que pagou esta venda (chave "pdv-pix-qr"). Uso interno: a venda
+    /// só é gravada quando o Pix cai, e é por este txid que ela nunca sai em dobro.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] // só o back preenche (homologação/pagamento); o PDV não manda
+    public string? PixTxId { get; set; }
+
     public bool IsPaymentMethodValid() =>
         Models.MongoDB.PaymentMethod.IsValid(PaymentMethod) &&
         (SecondPaymentMethod == null || Models.MongoDB.PaymentMethod.IsValid(SecondPaymentMethod));
+}
+
+/// <summary>Valores de uma venda do PDV antes de gravar (ver IVendaAvulsaService.CalcularAsync).</summary>
+public sealed record VendaAvulsaTotais(
+    int     SubtotalEmCentavos,
+    int     DescontoEmCentavos,
+    int     DescontoPercentualGravado,
+    int     TotalEmCentavos,
+    string  PrimeiraForma,
+    int     PrimeiroValorEmCentavos,
+    string? SegundaForma,
+    int     SegundoValorEmCentavos)
+{
+    /// <summary>Quanto desta venda é pago no Pix (forma principal ou a segunda). 0 = sem Pix.</summary>
+    public int ValorNoPix =>
+        PrimeiraForma == PaymentMethod.Pix ? PrimeiroValorEmCentavos
+        : SegundaForma == PaymentMethod.Pix ? SegundoValorEmCentavos
+        : 0;
 }
 
 public class VendaAvulsaItemRequest
@@ -144,6 +167,11 @@ public class VendaAvulsaClienteAgregadoDto
     /// <summary>Já com o split alocado: numa venda filtrada por forma, entra só a parte
     /// paga naquela forma, não o total da venda.</summary>
     public long     GastoCents   { get; set; }
+    /// <summary>Parte do GastoCents por origem: balcão (PDV), pedido do site e pré-venda.
+    /// Os três somam o GastoCents.</summary>
+    public long     BalcaoCents   { get; set; }
+    public long     SiteCents     { get; set; }
+    public long     PreVendaCents { get; set; }
     public DateTime UltimaCompra { get; set; }
 }
 
@@ -170,6 +198,8 @@ public class EditarPagamentoVendaAvulsaRequest
 
 public class VendaAvulsaItemDto
 {
+    /// <summary>Produto vendido (usado no ranking de mais vendidos da home).</summary>
+    public Guid    ProductId        { get; set; }
     public string  ProductName      { get; set; } = string.Empty;
     public string? ProductCategory  { get; set; }
     public int     Quantity         { get; set; }
