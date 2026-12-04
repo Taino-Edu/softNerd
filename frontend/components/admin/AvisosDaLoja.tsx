@@ -136,7 +136,7 @@ function quando(iso: string) {
 type MenuDoAviso = { x: number; y: number; aviso: AppNotification }
 
 // ── Sininho ──────────────────────────────────────────────────────────────────
-/** lado: pra onde a lista abre — "direita" no menu do computador, "baixo" na barra do celular. */
+/** lado: pra onde a lista abre — "direita" no menu do computador, "baixo" na barra de cima (celular e tablet em pé). */
 export default function AvisosDaLoja({ lado = 'direita' }: { lado?: 'direita' | 'baixo' }) {
   const router = useRouter()
   const n = useNaoLidos()
@@ -302,7 +302,7 @@ export default function AvisosDaLoja({ lado = 'direita' }: { lado?: 'direita' | 
                   {/* Mesmo menu do botão direito, pra quem usa toque */}
                   <button onClick={e => { const r = e.currentTarget.getBoundingClientRect(); abrirMenu(r.right - 230, r.bottom + 4, a) }}
                     title="Opções do aviso" aria-label="Opções do aviso"
-                    className="absolute right-2 top-2.5 w-7 h-7 rounded-lg flex items-center justify-center text-gray-400 hover:text-white hover:bg-surface-500 md:opacity-0 md:group-hover/aviso:opacity-100 focus:opacity-100 transition-opacity">
+                    className="absolute right-2 top-2.5 w-7 h-7 rounded-lg flex items-center justify-center text-gray-400 hover:text-white hover:bg-surface-500 lg:opacity-0 lg:group-hover/aviso:opacity-100 focus:opacity-100 transition-opacity">
                     <MoreHorizontal className="w-4 h-4" />
                   </button>
                 </div>

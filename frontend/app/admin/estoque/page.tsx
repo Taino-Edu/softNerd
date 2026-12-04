@@ -1036,7 +1036,8 @@ export default function EstoquePage() {
       ) : (
         <>
         {/* ── Desktop: tabela ── */}
-        <Table className="hidden sm:block" minWidth="min-w-[640px]">
+        {/* Tabela só a partir de 1024px: no tablet em pé (~800px) as 9 colunas ficavam espremidas e cortadas */}
+        <Table className="hidden lg:block" minWidth="min-w-[640px]">
           <Table.Head>
               <tr className="text-left">
                 {['Produto', 'Categoria', 'Cód. Barras', 'Custo', 'Venda', 'Margem', 'Estoque', 'Mkt', 'Ações'].map(h => (
@@ -1118,26 +1119,31 @@ export default function EstoquePage() {
           </Table.Body>
         </Table>
         {filtered.length === 0 && (
-          <div className="hidden sm:block text-center py-12 text-gray-500">
+          <div className="hidden lg:block text-center py-12 text-gray-500">
             <Package className="w-8 h-8 mx-auto mb-2 text-gray-400" />
             Nenhum produto encontrado
           </div>
         )}
 
-        {/* ── Mobile: cards ── */}
-        <div className="sm:hidden space-y-2">
+        {/* ── Celular e tablet: cards (2 colunas no tablet) ── */}
+        <div className="lg:hidden space-y-2 sm:space-y-0 sm:grid sm:grid-cols-2 sm:gap-2">
           {filtered.length === 0 ? (
-            <div className="text-center py-12 text-gray-500">
+            <div className="sm:col-span-2 text-center py-12 text-gray-500">
               <Package className="w-8 h-8 mx-auto mb-2 text-gray-400" />
               Nenhum produto encontrado
             </div>
           ) : filtered.map(p => (
-            <div key={p.id} className="card p-3 space-y-2.5">
+            <div key={p.id} className="card p-3 space-y-2.5 min-w-0">
               {/* Linha 1: nome + ações */}
               <div className="flex items-start justify-between gap-2">
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <p className="font-medium text-white text-sm leading-tight">{p.name}</p>
+                    {/* Toque no nome abre a mesma gaveta de detalhes da tabela (preço de referência,
+                        vínculo com o catálogo): no celular e no tablet os cards são o único caminho */}
+                    <button type="button" onClick={() => setDrawer(p)}
+                      className="font-medium text-white text-sm leading-tight text-left underline-offset-2 hover:underline">
+                      {p.name}
+                    </button>
                     {p.isPreVenda && (
                       <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded shrink-0 bg-purple-600 text-white">Aceita fila</span>
                     )}

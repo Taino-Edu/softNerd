@@ -1017,18 +1017,19 @@ function CrediarioCard({
           </div>
         </div>
 
-        {/* Valores + ação */}
-        <div className="flex items-center gap-4 sm:flex-col sm:items-end shrink-0">
-          <div className="text-right">
+        {/* Valores + ação. Celular: valor e lixeira numa linha, botões embaixo em 2 colunas
+            (antes os 4 botões em coluna espremiam o valor, que quebrava em "R$ / 109,50") */}
+        <div className="flex flex-wrap items-center gap-3 sm:flex-col sm:flex-nowrap sm:items-end shrink-0">
+          <div className="flex-1 text-left sm:flex-none sm:text-right">
             {c.status !== 'Pago' && c.valorPagoEmReais > 0 ? (
               <>
                 <p className="text-xs text-gray-500">Restante</p>
-                <p className="text-xl font-bold text-gray-200">{fmt(c.saldoRestanteEmReais)}</p>
+                <p className="text-xl font-bold text-gray-200 whitespace-nowrap">{fmt(c.saldoRestanteEmReais)}</p>
                 <p className="text-xs text-gray-500 mt-0.5">de {fmt(c.valorEmReais)}</p>
               </>
             ) : (
               <p className={clsx(
-                'text-xl font-bold',
+                'text-xl font-bold whitespace-nowrap',
                 c.status === 'Pago' ? 'text-gray-500' : 'text-accent-gold'
               )}>
                 {fmt(c.valorEmReais)}
@@ -1036,28 +1037,28 @@ function CrediarioCard({
             )}
           </div>
           {c.status !== 'Pago' && (
-            <div className="flex flex-col gap-2">
+            <div className="order-3 basis-full grid grid-cols-2 gap-2 sm:order-none sm:basis-auto sm:flex sm:flex-col">
               <button
                 onClick={() => onPagamento(c)}
-                className="btn-success text-sm py-1.5 px-4 whitespace-nowrap"
+                className="btn-success col-span-2 justify-center text-sm py-1.5 px-4 whitespace-nowrap"
               >
                 <Plus className="w-4 h-4" /> Registrar Pagamento
               </button>
               <button
                 onClick={() => onCobrancaPix(c)}
-                className="btn-secondary text-sm py-1.5 px-4 whitespace-nowrap"
+                className="btn-secondary justify-center text-sm py-1.5 px-3 sm:px-4 whitespace-nowrap"
               >
                 <QrCode className="w-4 h-4" /> Cobrar via Pix
               </button>
               <button
                 onClick={() => onAvisar(c)}
-                className="btn-secondary text-sm py-1.5 px-4 whitespace-nowrap"
+                className="btn-secondary justify-center text-sm py-1.5 px-3 sm:px-4 whitespace-nowrap"
               >
                 <Send className="w-4 h-4" /> Avisar
               </button>
               <button
                 onClick={() => onEditar(c)}
-                className="btn-secondary text-sm py-1.5 px-4 whitespace-nowrap"
+                className="btn-secondary col-span-2 justify-center text-sm py-1.5 px-4 whitespace-nowrap"
               >
                 <Pencil className="w-4 h-4" /> Editar Valor
               </button>
@@ -1065,7 +1066,7 @@ function CrediarioCard({
           )}
           <button
             onClick={() => onDeletar(c)}
-            className="text-gray-400 hover:text-red-400 transition-colors p-1 mt-1"
+            className="order-2 sm:order-none text-gray-400 hover:text-red-400 transition-colors p-1 mt-1"
             title="Excluir crediário"
           >
             <Trash2 className="w-4 h-4" />
@@ -1158,10 +1159,11 @@ function ClienteCrediarioCard({
       {/* Cabeçalho da pessoa */}
       <button
         onClick={() => setAberto(v => !v)}
-        className="w-full flex items-center gap-3 text-left"
+        className="w-full flex items-center gap-2 sm:gap-3 text-left"
       >
+        {/* No celular o ícone some: o nome do cliente precisa do espaço (o selo "Com vencido" já avisa) */}
         <div className={clsx(
-          'w-10 h-10 rounded-xl flex items-center justify-center shrink-0',
+          'w-10 h-10 rounded-xl hidden sm:flex items-center justify-center shrink-0',
           grupo.temVencido ? 'bg-red-500/10' : 'bg-amber-500/10'
         )}>
           {grupo.temVencido
@@ -1185,7 +1187,7 @@ function ClienteCrediarioCard({
           </p>
         </div>
 
-        <div className="flex items-center gap-3 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
           {whatsUrl && (
             <a
               href={whatsUrl}
@@ -1199,7 +1201,7 @@ function ClienteCrediarioCard({
             </a>
           )}
           <div className="text-right">
-            <p className="text-lg font-bold text-accent-gold">
+            <p className="text-base sm:text-lg font-bold text-accent-gold whitespace-nowrap">
               {fmt(grupo.saldoTotal)}
             </p>
             <p className="text-[10px] text-gray-500">total em aberto</p>
@@ -1370,12 +1372,12 @@ export default function CrediarioPage() {
           { label: 'Saldo Restante', value: fmt(totais.valorAberto),     icon: DollarSign,     color: 'text-accent-gold',  bg: 'bg-amber-500/10'  },
           { label: 'Quitados',       value: totais.pagos,                icon: CheckCircle,    color: 'text-accent-green', bg: 'bg-accent-green/10'},
         ].map(m => (
-          <div key={m.label} className="card flex items-center gap-3 py-3">
-            <div className={clsx('w-10 h-10 rounded-xl flex items-center justify-center shrink-0', m.bg)}>
+          <div key={m.label} className="card flex items-center gap-2 sm:gap-3 py-3 px-3 sm:px-5 min-w-0">
+            <div className={clsx('w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center shrink-0', m.bg)}>
               <m.icon className={clsx('w-5 h-5', m.color)} />
             </div>
             <div className="min-w-0">
-              <p className="text-lg font-bold text-white truncate">{m.value}</p>
+              <p className="text-base sm:text-lg font-bold text-white whitespace-nowrap">{m.value}</p>
               <p className="text-xs text-gray-400">{m.label}</p>
             </div>
           </div>

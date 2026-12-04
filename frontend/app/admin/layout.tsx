@@ -28,7 +28,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     <TimerProvider>
       <div className="flex min-h-screen bg-surface-900 painel-novo">
         <Sidebar />
-        <main className="flex-1 overflow-auto pt-14 md:pt-0 admin-main">
+        {/* min-w-0: sem ele o conteúdo largo (tabela, fileira de botões) esticava a página além da
+            tela no tablet, e tudo ficava "fora de escala". pt-14 = altura da barra de cima (até 1023px). */}
+        <main className="flex-1 min-w-0 overflow-auto pt-14 lg:pt-0 admin-main">
           {/* Centro de cima: no canto direito o aviso cobria o "Voltar"/"Ver comanda" do PDV e da
               comanda, e o caixa tinha que esperar ele sumir (pedido de 02/12). Embaixo não dá: no
               celular o rodapé do PDV (Cobrar/Próximo) fica preso no pé da tela. */}

@@ -609,7 +609,7 @@ export default function CartasDaLoja() {
             <tr>
               <th className="text-left p-3 sm:p-4 text-gray-400 font-semibold">Carta</th>
               <th className="hidden sm:table-cell text-left p-4 text-gray-400 font-semibold">Preço</th>
-              {comCatalogo && <th className="hidden md:table-cell text-left p-4 text-gray-400 font-semibold">Referência</th>}
+              {comCatalogo && <th className="hidden lg:table-cell text-left p-4 text-gray-400 font-semibold">Referência</th>}
               <th className="hidden sm:table-cell text-left p-4 text-gray-400 font-semibold">Qtd.</th>
               <th className="text-right p-3 sm:p-4 text-gray-400 font-semibold">Ações</th>
             </tr>
@@ -636,7 +636,7 @@ export default function CartasDaLoja() {
                         <span className="text-gray-400"> · {c.stockQuantity > 0 ? `${c.stockQuantity} ${c.stockQuantity === 1 ? 'cópia' : 'cópias'}` : 'esgotada'}</span>
                       </p>
                       {comCatalogo && refAoVivo(c) != null && (
-                        <p className="md:hidden text-[11px] text-gray-400 mt-0.5 flex items-center gap-1.5 flex-wrap">
+                        <p className="lg:hidden text-[11px] text-gray-400 mt-0.5 flex items-center gap-1.5 flex-wrap">
                           ref. {brlDeCentavos(refAoVivo(c))}
                           <Variacao pct={variacao(refAoVivo(c), variacoes.get(c.id)?.ha7Dias)} rotulo="7d" />
                           {c.cartaPrecoAutomatico && <span className="text-[10px] font-black text-brand-300">AUTO</span>}
@@ -647,7 +647,7 @@ export default function CartasDaLoja() {
                 </td>
                 <td className="hidden sm:table-cell p-4 font-bold text-brand-300 whitespace-nowrap">{brlDeCentavos(c.priceInCents)}</td>
                 {comCatalogo && (
-                  <td className="hidden md:table-cell p-4 whitespace-nowrap">
+                  <td className="hidden lg:table-cell p-4 whitespace-nowrap">
                     {refAoVivo(c) != null ? (
                       <div title={`${usd(c.cartaRefUsd)} × ${rotuloCotacao(cotacao) || 'dólar do dia'}${c.cartaRefEm ? ` · preço lido em ${new Date(c.cartaRefEm).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : ''}`}>
                         <p className="font-semibold text-white flex items-center gap-1.5">

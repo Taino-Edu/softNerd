@@ -184,6 +184,15 @@ html.light {
   .text-gray-500  { color: #777788 !important; }
   .text-gray-600  { color: #999AAA !important; }
 
+  /* Amarelo/âmbar de aviso: os tons claros (300–500) foram feitos pro fundo escuro e no
+     branco/creme do tema claro ficavam ilegíveis (ex.: "Preço de custo não cadastrado" no
+     Financeiro, "Em andamento" nas comandas). Aqui viram âmbar escuro, com contraste. */
+  .text-yellow-300, .text-yellow-400, .text-yellow-500,
+  .text-yellow-400\/80, .text-yellow-400\/70,
+  .text-amber-200, .text-amber-300, .text-amber-400, .text-amber-500,
+  .text-amber-300\/90, .text-amber-400\/70, .text-amber-500\/70,
+  .badge-andamento { color: #B45309 !important; }
+
   /* Inputs e selects com bg fixo */
   .bg-surface-700.input,
   .input {
@@ -407,12 +416,15 @@ html.light .painel-novo .btn-primary :is(span, svg) {
 /* Pesquisa do menu (v1.89.0): texto claro sobre o azul nos dois temas (vence o placeholder cinza do html.light) */
 .menu-busca::placeholder { color: rgba(255,255,255,0.6) !important; }
 
-/* Selo "Alarme sem som" no celular: faixa de 36px logo abaixo da barra do painel (AvisoAlarme). */
-@media (max-width: 767px) {
+/* Selo "Alarme sem som" no celular e no tablet em pé (até 1023px, onde existe a barra de cima do
+   painel): faixa de 36px logo abaixo da barra (AvisoAlarme). */
+@media (max-width: 1023px) {
   body.com-aviso-alarme .admin-main { padding-top: calc(3.5rem + 2.25rem); }
-  /* A lista do sininho (barra do celular) abre logo abaixo da faixa, senão a faixa cobria o
+  /* A lista do sininho (barra de cima) abre logo abaixo da faixa, senão a faixa cobria o
      cabeçalho dela e o "Marcar todos como lidos" */
   body.com-aviso-alarme .avisos-lista-celular { top: calc(3.5rem + 2.25rem + 0.25rem); }
+}
+@media (max-width: 767px) {
   /* Folga no fim de toda tela do painel (v1.90.2): o assistente flutua a 64px do pé com 56px de altura
      (AiChatWidget). Sem a folga, as últimas linhas — ex.: "Voltar pro torneio" e remover jogador na
      Central da Liguinha — ficavam presas embaixo dele, sem como rolar mais. */

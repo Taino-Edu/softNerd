@@ -96,8 +96,8 @@ export default function AvisoAlarme() {
         // No celular vira uma faixa logo abaixo da barra do painel, e o conteúdo desce pra caber
         // (body.com-aviso-alarme no globals.css). Flutuando, ele cobria o logo, o sininho ou o título.
         !pos && [
-          'max-md:inset-x-0 max-md:top-14 max-md:h-9 max-md:justify-center max-md:rounded-none max-md:border-x-0 max-md:shadow-md',
-          'md:left-1/2 md:-translate-x-1/2 md:top-3',
+          'max-lg:inset-x-0 max-lg:top-14 max-lg:h-9 max-lg:justify-center max-lg:rounded-none max-lg:border-x-0 max-lg:shadow-md',
+          'lg:left-1/2 lg:-translate-x-1/2 lg:top-3',
         ],
         !bloqueado && 'bg-surface-800 border-surface-500',
       )}
