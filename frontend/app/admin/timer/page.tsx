@@ -205,7 +205,7 @@ export default function TimerPage() {
 
   return (
     <div className="space-y-6 p-4 sm:p-6">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <h1 className="text-2xl font-bold text-white">⏱ Timers de Torneio</h1>
           <p className="text-gray-400 text-sm mt-1">
@@ -214,7 +214,7 @@ export default function TimerPage() {
           </p>
         </div>
         <button onClick={() => setShowNew(true)} className="btn-primary flex items-center gap-2">
-          <Plus className="w-4 h-4" /> Novo Timer
+          <Plus className="w-4 h-4" /> <span className="whitespace-nowrap">Novo Timer</span>
         </button>
       </div>
 

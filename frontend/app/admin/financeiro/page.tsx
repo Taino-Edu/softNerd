@@ -8,7 +8,7 @@ import {
   RefreshCw, Printer, Package, ShoppingBag, BarChart2,
   Banknote, CreditCard, QrCode, Receipt, ChevronDown, ChevronUp,
   Store, ShoppingCart, X, Search, Star, Wallet, Filter, Trophy, Globe,
-  FileText, Lightbulb, ArrowUp, ArrowDown, Minus, Loader2,
+  FileText, Lightbulb, ArrowUp, ArrowDown, Minus, Loader2, Wrench
 } from 'lucide-react'
 import clsx from 'clsx'
 import { FORMAS_PAGAMENTO } from '@/lib/pagamentos'
@@ -609,30 +609,32 @@ function KpiCard({ label, value, sub, color = 'brand', icon: Icon, onClick, chan
   return (
     <button
       onClick={onClick}
-      className={`card flex flex-col gap-3 text-left w-full transition-all ${
+      // container-type: o valor abaixo usa cqi (largura do próprio cartão) pra encolher a fonte
+      // quando o cartão é estreito, em vez de cortar ou vazar R$ 12.345,67
+      className={`card flex flex-col gap-3 text-left w-full min-w-0 [container-type:inline-size] transition-all ${
         onClick ? 'hover:border-surface-400 hover:bg-surface-700/50 cursor-pointer active:scale-[0.98]' : ''
       }`}
     >
-      <div className="flex items-center justify-between">
-        <p className="text-xs text-gray-500 uppercase tracking-wider font-semibold">{label}</p>
-        <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${bgs[color]}`}>
+      <div className="flex items-center justify-between gap-2">
+        <p className="min-w-0 text-xs text-gray-500 uppercase tracking-wider font-semibold">{label}</p>
+        <div className={`w-8 h-8 shrink-0 rounded-lg flex items-center justify-center ${bgs[color]}`}>
           <Icon className={`w-4 h-4 ${colors[color]}`} />
         </div>
       </div>
-      <p className={`text-2xl font-bold font-mono ${colors[color] ?? colors.brand}`}>{value}</p>
+      <p className={`text-[clamp(1rem,10cqi,1.5rem)] font-bold font-mono whitespace-nowrap ${colors[color] ?? colors.brand}`}>{value}</p>
       {change != null && (
-        <div className={`flex items-center gap-1 text-xs font-semibold ${change >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
+        <div className={`flex flex-wrap items-center gap-x-1 text-xs font-semibold ${change >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
           {change >= 0
             ? <TrendingUp  className="w-3 h-3 shrink-0" />
             : <TrendingDown className="w-3 h-3 shrink-0" />}
           <span>{change >= 0 ? '+' : ''}{change.toFixed(1)}%</span>
-          <span className="text-gray-500 font-normal">vs mês ant.</span>
+          <span className="text-gray-500 font-normal whitespace-nowrap">vs mês ant.</span>
         </div>
       )}
       {sub && (
-        <p className="text-xs text-gray-500 flex items-center gap-1">
+        <p className="text-xs text-gray-500 flex flex-wrap items-center gap-x-2 gap-y-0.5">
           {sub}
-          {onClick && <span className="ml-auto text-[10px] text-gray-400">clique para detalhar</span>}
+          {onClick && <span className="ml-auto text-[10px] text-gray-400 whitespace-nowrap">clique para detalhar</span>}
         </p>
       )}
     </button>
@@ -1613,6 +1615,7 @@ export default function FinanceiroPage() {
               finally { setExporting(false) }
             }}
             disabled={!d || exporting}
+            aria-label="Exportar PDF" title="Exportar PDF"
             className="btn-secondary text-sm print:hidden"
           >
             <Printer className="w-4 h-4" />
@@ -1636,10 +1639,11 @@ export default function FinanceiroPage() {
             title="Preenche custo zero em vendas avulsas antigas usando o custo atual dos produtos"
             className="btn-secondary text-sm print:hidden"
           >
-            <RefreshCw className={`w-4 h-4 ${backfilling ? 'animate-spin' : ''}`} />
+            {backfilling ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Wrench className="w-4 h-4" />}
             <span className="hidden sm:inline">{backfilling ? 'Corrigindo...' : 'Corrigir custos'}</span>
           </button>
-          <button onClick={() => load(inicio, fim, filterPaymentMethod)} disabled={loading} className="btn-secondary text-sm">
+          <button onClick={() => load(inicio, fim, filterPaymentMethod)} disabled={loading} className="btn-secondary text-sm"
+            aria-label="Atualizar" title="Atualizar">
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
           </button>
         </div>
@@ -1662,7 +1666,7 @@ export default function FinanceiroPage() {
           </div>
 
           {/* Filtro de forma de pagamento */}
-          <div className="flex gap-1.5 overflow-x-auto pb-0.5 scrollbar-none">
+          <div className="flex flex-wrap gap-1.5">
             {['', 'Pix', 'Dinheiro', 'CartaoCredito', 'CartaoDebito', 'Crediario'].map(pm => (
               <button
                 key={pm || 'all'}
@@ -1670,7 +1674,7 @@ export default function FinanceiroPage() {
                   setFilterPaymentMethod(pm)
                   load(inicio, fim, pm)
                 }}
-                className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium border transition-all ${
+                className={`flex items-center gap-1 whitespace-nowrap px-2.5 py-1 rounded-lg text-xs font-medium border transition-all ${
                   filterPaymentMethod === pm
                     ? 'bg-brand-600/30 border-brand-500 text-brand-200'
                     : 'bg-surface-700 border-surface-500 text-gray-400 hover:border-surface-500 hover:text-gray-200'
@@ -1732,12 +1736,12 @@ export default function FinanceiroPage() {
             const prevTx = prevData ? prevData.pagamentosPorForma.reduce((s, f) => s + f.quantidade, 0) : 0
             const prevTicket = prevTx > 0 && prevData ? prevData.receita / prevTx : 0
             return (
-              <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(10.5rem,1fr))] gap-4">
                 <KpiCard label="Receita total"      value={fmt(d.receita)}     sub={`${d.diaDia.length} dias`}                      color="green"  icon={TrendingUp}   onClick={() => setKpiModal('receita')}    change={pctChange(d.receita,    prevData?.receita    ?? 0)} />
-                <KpiCard label="Custo estimado"     value={fmt(d.custo)}       sub="Clique para detalhar por produto"               color="red"    icon={ShoppingBag}  onClick={() => setKpiModal('custo')}      change={pctChange(d.custo,      prevData?.custo      ?? 0)} />
+                <KpiCard label="Custo estimado"     value={fmt(d.custo)}       sub="Por produto"               color="red"    icon={ShoppingBag}  onClick={() => setKpiModal('custo')}      change={pctChange(d.custo,      prevData?.custo      ?? 0)} />
                 <KpiCard label="Margem média"        value={`${d.margemPercent.toFixed(1)}%`} sub={`${fmt(d.margem)} sobre custo`} color={d.margem >= 0 ? 'brand' : 'red'} icon={d.margem >= 0 ? TrendingUp : TrendingDown} onClick={() => setKpiModal('margem')} change={pctChange(d.margemPercent, prevData?.margemPercent ?? 0)} />
                 <KpiCard label="Ticket médio"       value={fmt(ticketMedio)}   sub={`${totalTx} transação${totalTx !== 1 ? 'ões' : ''}`}  color="brand"  icon={CreditCard}   onClick={() => setKpiModal('ticket')}     change={pctChange(ticketMedio,  prevTicket)} />
-                <KpiCard label="Crediários abertos" value={fmt(d.crediarios)}  sub={d.recebidoCrediario > 0 ? `Recebido no período: ${fmt(d.recebidoCrediario)}` : 'A receber · clique para detalhar'} color="yellow" icon={AlertCircle}  onClick={() => setKpiModal('crediarios')} change={pctChange(d.crediarios, prevData?.crediarios ?? 0)} />
+                <KpiCard label="Crediários abertos" value={fmt(d.crediarios)}  sub={d.recebidoCrediario > 0 ? `Recebido no período: ${fmt(d.recebidoCrediario)}` : 'A receber'} color="yellow" icon={AlertCircle}  onClick={() => setKpiModal('crediarios')} change={pctChange(d.crediarios, prevData?.crediarios ?? 0)} />
               </div>
             )
           })()}
@@ -1931,58 +1935,58 @@ export default function FinanceiroPage() {
           {/* ── DRE ─────────────────────────────────────────────────────── */}
           {d.receita > 0 && (
             <div className="card p-0 overflow-hidden">
-              <div className="px-5 py-4 border-b border-surface-500 flex items-center justify-between">
+              <div className="px-5 py-4 border-b border-surface-500 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                 <div className="flex items-center gap-2">
                   <FileText className="w-4 h-4 text-brand-400" />
                   <h3 className="text-sm font-semibold text-gray-300">DRE — Demonstração do Resultado</h3>
                 </div>
-                <span className="text-[11px] text-gray-500">{inicio === fim ? inicio : `${inicio} → ${fim}`}</span>
+                <span className="text-[11px] text-gray-500 whitespace-nowrap">{inicio === fim ? inicio : `${inicio} → ${fim}`}</span>
               </div>
 
               <div className="p-5 space-y-0">
                 {/* Receita Bruta */}
-                <div className="flex items-center justify-between py-2.5 border-b border-surface-500">
+                <div className="flex items-center justify-between gap-3 py-2.5 border-b border-surface-500">
                   <div>
                     <p className="text-sm font-semibold text-gray-200">Receita Bruta</p>
-                    <div className="flex gap-4 mt-1">
-                      <span className="text-xs text-gray-500">Comandas: <span className="text-gray-300">{fmt(d.receitaComandas)}</span></span>
-                      <span className="text-xs text-gray-500">Avulsas: <span className="text-gray-300">{fmt(d.receitaAvulsa)}</span></span>
-                      <span className="text-xs text-gray-500">Site: <span className="text-gray-300">{fmt(d.receitaSite)}</span></span>
-                      <span className="text-xs text-gray-500">Pré-venda: <span className="text-gray-300">{fmt(d.receitaPreVenda)}</span></span>
+                    <div className="flex flex-wrap gap-x-4 gap-y-0.5 mt-1">
+                      <span className="text-xs text-gray-500 whitespace-nowrap">Comandas: <span className="text-gray-300">{fmt(d.receitaComandas)}</span></span>
+                      <span className="text-xs text-gray-500 whitespace-nowrap">Avulsas: <span className="text-gray-300">{fmt(d.receitaAvulsa)}</span></span>
+                      <span className="text-xs text-gray-500 whitespace-nowrap">Site: <span className="text-gray-300">{fmt(d.receitaSite)}</span></span>
+                      <span className="text-xs text-gray-500 whitespace-nowrap">Pré-venda: <span className="text-gray-300">{fmt(d.receitaPreVenda)}</span></span>
                     </div>
                   </div>
-                  <span className="text-emerald-400 font-bold font-mono text-lg">{fmt(d.receita)}</span>
+                  <span className="shrink-0 whitespace-nowrap text-emerald-400 font-bold font-mono text-lg">{fmt(d.receita)}</span>
                 </div>
 
                 {/* CMV */}
                 {d.custo > 0 ? (
                   <>
-                    <div className="flex items-center justify-between py-2.5 border-b border-surface-500">
+                    <div className="flex items-center justify-between gap-3 py-2.5 border-b border-surface-500">
                       <p className="text-sm text-gray-400">(−) CMV — Custo das Mercadorias Vendidas</p>
-                      <span className="text-red-400 font-mono">({fmt(d.custo)})</span>
+                      <span className="shrink-0 whitespace-nowrap text-red-400 font-mono">({fmt(d.custo)})</span>
                     </div>
 
                     {/* Lucro Bruto */}
-                    <div className="flex items-center justify-between py-3 border-b-2 border-surface-400">
+                    <div className="flex items-center justify-between gap-3 py-3 border-b-2 border-surface-400">
                       <p className="text-base font-black text-white">LUCRO BRUTO</p>
                       <div className="text-right">
-                        <span className={`font-black font-mono text-xl ${d.margem >= 0 ? 'text-brand-400' : 'text-red-400'}`}>
+                        <span className={`shrink-0 whitespace-nowrap font-black font-mono text-xl ${d.margem >= 0 ? 'text-brand-400' : 'text-red-400'}`}>
                           {fmt(d.margem)}
                         </span>
-                        <span className="text-xs text-gray-500 ml-2 font-mono">({d.margemPercent.toFixed(1)}%)</span>
+                        <span className="shrink-0 whitespace-nowrap text-xs text-gray-500 ml-2 font-mono">({d.margemPercent.toFixed(1)}%)</span>
                       </div>
                     </div>
 
                     {/* Crediários */}
                     {d.crediarios > 0 && (
                       <>
-                        <div className="flex items-center justify-between py-2.5 border-b border-surface-500">
+                        <div className="flex items-center justify-between gap-3 py-2.5 border-b border-surface-500">
                           <p className="text-sm text-gray-400">(−) Crediários em Aberto</p>
-                          <span className="text-amber-400 font-mono">({fmt(d.crediarios)})</span>
+                          <span className="shrink-0 whitespace-nowrap text-amber-400 font-mono">({fmt(d.crediarios)})</span>
                         </div>
-                        <div className="flex items-center justify-between py-2.5 border-b border-surface-500">
+                        <div className="flex items-center justify-between gap-3 py-2.5 border-b border-surface-500">
                           <p className="text-sm text-gray-300">Resultado Estimado</p>
-                          <span className={`font-semibold font-mono ${d.margem - d.crediarios >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
+                          <span className={`shrink-0 whitespace-nowrap font-semibold font-mono ${d.margem - d.crediarios >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
                             {fmt(d.margem - d.crediarios)}
                           </span>
                         </div>
@@ -1991,14 +1995,14 @@ export default function FinanceiroPage() {
 
                     {/* Projeção */}
                     {diasRestantes > 0 && mediaDiaria > 0 && preset === 'mes' && (
-                      <div className="flex items-center justify-between py-3 mt-1 rounded-xl bg-brand-500/8 px-4 -mx-0">
+                      <div className="flex items-center justify-between gap-3 py-3 mt-1 rounded-xl bg-brand-500/8 px-4 -mx-0">
                         <div>
                           <p className="text-xs font-semibold text-brand-300">📈 Projeção para o mês completo</p>
                           <p className="text-[11px] text-gray-500 mt-0.5">
                             {diasRestantes} dias restantes · média {fmt(mediaDiaria)}/dia
                           </p>
                         </div>
-                        <span className="font-black font-mono text-brand-400 text-lg">{fmt(projecaoMes)}</span>
+                        <span className="shrink-0 whitespace-nowrap font-black font-mono text-brand-400 text-lg">{fmt(projecaoMes)}</span>
                       </div>
                     )}
                   </>

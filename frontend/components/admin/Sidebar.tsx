@@ -538,8 +538,10 @@ export default function Sidebar() {
 
   return (
     <>
-      {/* Mobile top bar */}
-      <div className="md:hidden fixed top-0 left-0 right-0 z-30 flex items-center justify-between px-4 py-3"
+      {/* Barra de cima (celular e tablet em pé, até 1023px). Antes ia só até 767px: no tablet de
+          ~800px o menu do computador (260px fixos) espremia o conteúdo e, aberto, empurrava os cartões
+          pra fora da tela (Maikon no tablet, 04/12). Agora o tablet usa a gaveta, que abre POR CIMA. */}
+      <div className="lg:hidden fixed top-0 left-0 right-0 z-30 flex items-center justify-between px-4 py-3"
         style={{ background: mixHex(cor, '#000000', 0.32) }}>
         <div className="flex items-center gap-2">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -558,14 +560,14 @@ export default function Sidebar() {
       {/* Mobile overlay */}
       {mobileOpen && (
         <div
-          className="md:hidden fixed inset-0 z-40 bg-black/70"
+          className="lg:hidden fixed inset-0 z-40 bg-black/70"
           onClick={() => setMobileOpen(false)}
         />
       )}
 
       {/* Mobile drawer */}
       <aside className={clsx(
-        'md:hidden fixed inset-y-0 left-0 z-50 w-[260px] flex flex-col transition-transform duration-300',
+        'lg:hidden fixed inset-y-0 left-0 z-50 w-[260px] max-w-[85vw] flex flex-col transition-transform duration-300',
         mobileOpen ? 'translate-x-0' : '-translate-x-full'
       )} style={{ background: fundoMenu }}>
         <div className="flex items-center justify-between px-6 py-6 shrink-0">
@@ -589,7 +591,7 @@ export default function Sidebar() {
       {/* Desktop sidebar — recolhível pra caber melhor em telas menores (notebook) */}
       <aside className={clsx(
         // Preso na altura da tela: o menu rola sozinho e o rodapé fica sempre à vista
-        'hidden md:flex sticky top-0 self-start h-screen z-30 flex-col shrink-0 transition-[width] duration-200',
+        'hidden lg:flex sticky top-0 self-start h-screen z-30 flex-col shrink-0 transition-[width] duration-200',
         collapsed ? 'w-[76px]' : 'w-[260px]',
       )} style={{ background: fundoMenu }}>
         <div className={clsx('shrink-0 flex items-center gap-3', enxuto ? 'py-5' : 'py-7', collapsed ? 'px-0 justify-center flex-col' : 'pl-6 pr-4')}>

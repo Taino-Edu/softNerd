@@ -415,7 +415,8 @@ function ComandaCard({
       )}
 
       <div className={clsx(
-        'card flex flex-col gap-3 transition-all duration-300',
+        // min-w-0: item de grade não passa da largura da coluna (no tablet o cartão saía pela direita)
+        'card flex flex-col gap-3 min-w-0 transition-all duration-300',
         isNew && 'flash-new border-brand-500/50',
         recentChange === 'add'    && 'ring-2 ring-green-500/60 shadow-[0_0_12px_rgba(34,197,94,0.25)]',
         recentChange === 'remove' && 'ring-2 ring-amber-400/60 shadow-[0_0_12px_rgba(251,191,36,0.25)]',
@@ -561,21 +562,22 @@ function ComandaCard({
           <button
             onClick={() => onTela ? onTela('itens') : setAddOpen(true)}
             disabled={carregandoTela}
-            className="btn-secondary py-1.5 px-3 text-sm disabled:opacity-50"
+            className="btn-secondary py-1.5 px-3 text-sm whitespace-nowrap shrink-0 disabled:opacity-50"
             aria-label={onTela ? "Adicionar itens" : "Adicionar item"}
             title="Adicionar item"
           >
-            <Plus className="w-4 h-4" /> {onTela && "Adicionar itens"}
+            {/* Celular bem estreito (< 380px): só o "+", senão o "Fechar" ficava espremido e vazava */}
+            <Plus className="w-4 h-4" /> {onTela && <span className="max-[379px]:sr-only">Adicionar itens</span>}
           </button>
           <button
             onClick={() => onTela ? onTela('fechamento') : setCloseOpen(true)} disabled={loading || carregandoTela}
-            className="btn-success flex-1 justify-center text-sm py-1.5"
+            className="btn-success flex-1 min-w-0 justify-center whitespace-nowrap text-sm py-1.5"
           >
             <CheckCircle className="w-4 h-4" /> Fechar
           </button>
           <button
             onClick={() => setConfirm('cancel')} disabled={loading}
-            className="btn-danger py-1.5 px-3"
+            className="btn-danger py-1.5 px-3 shrink-0"
             title="Cancelar comanda"
           >
             <XCircle className="w-4 h-4" />

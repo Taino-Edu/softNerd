@@ -1,5 +1,22 @@
 # Changelog — Santuário Nerd
 
+## [v1.105.7] — 2026-12-04
+
+### Painel no tablet e no celular: nada sai da tela, Financeiro legível e amarelo que se lê
+O Maikon começou a usar o painel num tablet em pé, e a tela ficava fora de escala. Com o menu aberto, os cartões saíam pela direita. Aproveitamos para passar todas as telas (painel e loja) em seis larguras, de 280px a 1280px, com um robô que acusa qualquer coisa passando da borda. Depois olhamos uma por uma.
+- **Tablet em pé (até 1023px) usa o menu do celular:** barra em cima e gaveta que abre **por cima** do conteúdo. Antes o menu do computador ficava fixo, espremia a tela e, aberto, empurrava tudo. No computador e no tablet deitado, nada muda.
+- **Nada passa da borda:** o conteúdo do painel não estica mais além da tela. Tabelas largas rolam dentro do próprio quadro. Vale para todas as telas do painel de uma vez.
+- **Financeiro:**
+  - Os cartões de resumo se ajustam à largura: 1 coluna no celular, 3 no tablet, 5 no computador. O valor diminui a fonte quando o cartão é estreito, em vez de quebrar.
+  - As formas de pagamento quebram linha em vez de sumir pela direita.
+  - "Corrigir custos" ganhou ícone próprio; era igual ao de atualizar.
+  - O DRE não parte mais valores nem a data no meio.
+- **Comandas (painel ao vivo):** no celular bem estreito, "Adicionar itens" vira só o "+", e o "Fechar" não fica mais espremido. O botão vermelho não sai mais do cartão.
+- **Crediário no celular:** o valor fica numa linha e os botões (Registrar pagamento, Pix, Avisar, Editar) embaixo, em duas colunas. Antes o valor quebrava em "R$ / 109,50". O total dos cartões do topo não é mais cortado.
+- **Estoque e Cartas avulsas no tablet:** o Estoque mostra os produtos em cartões, 2 por fileira, até 1023px; a tabela de 9 colunas ficava espremida. Nas Cartas avulsas, a coluna "Referência" vai para baixo do nome no tablet.
+- **Configurações, QR Codes, Timers e Categorias:** controles e botões descem para a linha de baixo quando não cabem, em vez de espremer o texto.
+- **Amarelo no tema claro:** os avisos amarelos ("Preço de custo não cadastrado", "Em andamento" e outros) quase sumiam no fundo claro. Agora ficam em âmbar escuro em todas as telas. No tema escuro nada muda.
+
 ## [v1.105.6] — 2026-12-02
 
 ### PDV e comanda: aviso fora do botão de voltar e fotos maiores dos produtos

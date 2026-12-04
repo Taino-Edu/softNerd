@@ -226,7 +226,7 @@ export default function CategoriasPage() {
         />
       )}
 
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <h1 className="text-2xl font-bold text-white">Categorias</h1>
           <p className="text-gray-400 text-sm mt-0.5">{categories.length} categorias cadastradas</p>
