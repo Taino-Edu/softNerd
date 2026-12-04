@@ -7,7 +7,8 @@ As listas de endpoints, telas, componentes e tabelas ficam em `docs/mapa/` e sã
 
 Fluxo: branch → PR → CI verde (testes, Postgres de verdade, carga, Docker, CodeQL) → merge → o deploy sobe
 sozinho (ambiente `producao` sem revisor desde 03/11: merge = produção) → backup dos bancos → troca sem queda
-(`deploy/rollout.sh`) → smoke → robô de smoke vigia a cada 30 min. Sem push direto no `main`.
+(`deploy/rollout.sh`) → smoke → robô de smoke vigia a cada 30 min. Sem push direto no `main`. Merge = produção:
+em dia de torneio, segure o merge até acabar (o painel recarrega na troca).
 
 Documentação do projeto (requisitos, diagramas, mapa de endpoints e de contato, análise de segurança): `docs/README.md`.
 Repositório é público: falha de segurança se corrige antes de ser descrita em doc, CHANGELOG ou PR.
