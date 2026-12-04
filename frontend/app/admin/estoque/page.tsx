@@ -1138,7 +1138,12 @@ export default function EstoquePage() {
               <div className="flex items-start justify-between gap-2">
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <p className="font-medium text-white text-sm leading-tight">{p.name}</p>
+                    {/* Toque no nome abre a mesma gaveta de detalhes da tabela (preço de referência,
+                        vínculo com o catálogo): no celular e no tablet os cards são o único caminho */}
+                    <button type="button" onClick={() => setDrawer(p)}
+                      className="font-medium text-white text-sm leading-tight text-left underline-offset-2 hover:underline">
+                      {p.name}
+                    </button>
                     {p.isPreVenda && (
                       <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded shrink-0 bg-purple-600 text-white">Aceita fila</span>
                     )}
