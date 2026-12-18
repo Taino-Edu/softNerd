@@ -2,6 +2,7 @@
 // "Minha Liga" na Minha conta → aba Campeonatos (v1.60.0): a posição do jogador na Liga do mês ou da
 // temporada, os pontos, títulos, V-E-D, o desempenho com cada deck que ele montou (o "% de vitória com
 // o deck" que o Maikon pediu) e as etapas jogadas. Dados: GET /api/liga-mensal/minha.
+// Na temporada dá pra voltar aos anos anteriores (anos com dado na Liga: GET /api/liga-mensal/meses).
 // Visual claro da conta; cores no style onde o tema claro do site trocaria a classe.
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
@@ -10,6 +11,7 @@ import { ligaMensalApi, MinhaLigaDto, PeriodoLiga } from '@/lib/api'
 import SpriteDeck from '@/components/liga/SpriteDeck'
 import { tabelaDePontos, valeParticipacao } from '@/components/liga/admin/nomes'
 import { useFuncionalidade } from '@/lib/useFuncionalidade'
+import { hojeBrasil } from '@/lib/format'
 
 const AZUL = '#1E4FD6'
 const MEDALHA = ['#F5C518', '#B8C4D6', '#D08A4E']
@@ -20,18 +22,27 @@ function dataCurta(iso: string) {
 
 export default function MinhaLiga() {
   const participacaoLigada = useFuncionalidade('liga-ponto-participacao')
+  const anoAtual = Number(hojeBrasil().slice(0, 4))
   const [periodo, setPeriodo] = useState<PeriodoLiga>('mes')
+  const [ano, setAno] = useState(anoAtual)
+  const [anosComDados, setAnosComDados] = useState<number[]>([])
   const [d, setD] = useState<MinhaLigaDto | null>(null)
   const [erro, setErro] = useState(false)
 
   useEffect(() => {
+    // Sem a lista, o seletor não aparece e fica só a temporada atual, como era
+    ligaMensalApi.meses().then(r => setAnosComDados(r.data.map(m => m.ano))).catch(() => {})
+  }, [])
+  const anos = [...new Set([anoAtual, ...anosComDados])].sort((a, b) => b - a)
+
+  useEffect(() => {
     let vivo = true
     setD(null); setErro(false)
-    ligaMensalApi.minha({ periodo })
+    ligaMensalApi.minha(periodo === 'ano' ? { periodo, ano } : { periodo })
       .then(r => { if (vivo) setD(r.data) })
       .catch(() => { if (vivo) setErro(true) })
     return () => { vivo = false }
-  }, [periodo])
+  }, [periodo, ano])
 
   if (erro) return null // métrica é extra: se falhar, a aba fica como era
 
@@ -58,13 +69,33 @@ export default function MinhaLiga() {
         </div>
       </div>
 
+      {periodo === 'ano' && anos.length > 1 && (
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Ano da temporada">
+          {anos.map(a => (
+            <button key={a} aria-pressed={ano === a} onClick={() => setAno(a)}
+              className="px-3 py-1 rounded-full border text-xs font-bold"
+              style={ano === a
+                ? { borderColor: AZUL, backgroundColor: '#EEF3FB', color: AZUL }
+                : { borderColor: '#E5E7EB', color: '#4B5563' }}>
+              {a}
+            </button>
+          ))}
+        </div>
+      )}
+
       {!d ? (
         <div className="flex justify-center py-6"><Loader2 className="w-5 h-5 animate-spin" style={{ color: AZUL }} /></div>
       ) : !eu ? (
         <div className="text-center py-4 space-y-2">
           <Trophy className="w-8 h-8 mx-auto text-gray-200" />
-          <p className="text-sm text-gray-500">Você ainda não pontuou {periodo === 'mes' ? 'neste mês' : 'nesta temporada'}.</p>
-          <p className="text-xs text-gray-400">Cada etapa da liguinha vale pontos: {tabelaDePontos(valeParticipacao(new Date().toISOString(), participacaoLigada))}.</p>
+          {periodo === 'ano' && ano !== anoAtual ? (
+            <p className="text-sm text-gray-500">Você não pontuou na temporada {ano}.</p>
+          ) : (
+            <>
+              <p className="text-sm text-gray-500">Você ainda não pontuou {periodo === 'mes' ? 'neste mês' : 'nesta temporada'}.</p>
+              <p className="text-xs text-gray-400">Cada etapa da liguinha vale pontos: {tabelaDePontos(valeParticipacao(new Date().toISOString(), participacaoLigada))}.</p>
+            </>
+          )}
         </div>
       ) : (
         <>

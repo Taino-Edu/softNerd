@@ -282,7 +282,7 @@
 | POST | `/api/liga-mensal/manual` | AdminOnly | `CreateManualEntry` (84) | `ligaMensalApi.manualCreate` | `app/admin/liga-mensal/page.tsx` |
 | DELETE | `/api/liga-mensal/manual/{id:guid}` | AdminOnly | `DeleteManualEntry` (101) | `ligaMensalApi.manualDelete` | `app/admin/liga-mensal/page.tsx` |
 | PUT | `/api/liga-mensal/manual/{id:guid}` | AdminOnly | `UpdateManualEntry` (93) | `ligaMensalApi.manualUpdate` | `app/admin/liga-mensal/page.tsx` |
-| GET | `/api/liga-mensal/meses` | público | `GetMesesDisponiveis` (70) | `ligaMensalApi.meses` | `app/admin/liga-mensal/page.tsx`<br>`app/liga/page.tsx` |
+| GET | `/api/liga-mensal/meses` | público | `GetMesesDisponiveis` (70) | `ligaMensalApi.meses` | `app/admin/liga-mensal/page.tsx`<br>`app/liga/page.tsx`<br>`components/cliente/MinhaLiga.tsx` |
 | GET | `/api/liga-mensal/minha` | logado | `GetMinha` (46) | `ligaMensalApi.minha` | `components/cliente/MinhaLiga.tsx` |
 
 ## Marketplace

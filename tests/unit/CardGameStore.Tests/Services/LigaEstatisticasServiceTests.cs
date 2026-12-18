@@ -201,6 +201,25 @@ public class LigaEstatisticasServiceTests
     }
 
     [Fact]
+    public async Task MinhaLiga_TemporadaPassada_TrazSoOAnoPedido()
+    {
+        var a = Criar();
+        var ana = a.Jogador("Ana"); var beto = a.Jogador("Beto");
+        a.Etapa(Br(2025, 12, 31), (ana, "Dragapult ex"), (beto, "Lugia"));
+        a.Etapa(Br(2026, 1, 1), (beto, "Lugia"), (ana, "Gardevoir ex"));
+
+        var passada = await a.Stats.MinhaLigaAsync(ana.Id, "ano", 2025, null, null);
+        var seguinte = await a.Stats.MinhaLigaAsync(ana.Id, "ano", 2026, null, null);
+
+        passada.Rotulo.Should().Be("Temporada 2025");
+        (passada.Eu!.Posicao, passada.Eu.Titulos, passada.Eu.Segundos).Should().Be((1, 1, 0));
+        passada.MeusDecks.Select(d => d.Deck).Should().Equal("Dragapult ex");
+        passada.Etapas.Select(e => e.Colocacao).Should().Equal(1);
+        (seguinte.Eu!.Posicao, seguinte.Eu.Titulos, seguinte.Eu.Segundos).Should().Be((2, 0, 1));
+        seguinte.Etapas.Select(e => e.Colocacao).Should().Equal(2);
+    }
+
+    [Fact]
     public async Task MinhaLiga_TrocouDeDeckNoMeio_OsDoisContamComoUsadosComOTitulo()
     {
         var a = Criar();
