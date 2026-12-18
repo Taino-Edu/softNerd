@@ -180,7 +180,7 @@ public class SuicoTests
     [Theory]
     [InlineData(ResultadoPartida.VitoriaA, 0)] // o de nº menor venceu
     [InlineData(ResultadoPartida.VitoriaB, 1)] // o de nº maior venceu: passa na frente
-    [InlineData(ResultadoPartida.Empate, 0)]   // não decide: nº do jogador
+    [InlineData(ResultadoPartida.Empate, 0)]   // não decide: fica a ordem recebida
     public void Classificar_DoisEmpatadosEmTudo_DecideNoConfrontoDireto(ResultadoPartida entreEles, int naFrente)
     {
         var js = Jogadores(4);
@@ -211,7 +211,7 @@ public class SuicoTests
     public void Classificar_TresEmpatados_NaoUsaConfrontoDireto()
     {
         var js = Jogadores(3);
-        // A vence B, B vence C, C vence A: o confronto não decide, fica o nº do jogador
+        // A vence B, B vence C, C vence A: o confronto não decide, fica a ordem recebida (a do sorteio)
         var partidas = new List<PartidaSuico>
         {
             new(js[0], js[1], ResultadoPartida.VitoriaA), new(js[1], js[2], ResultadoPartida.VitoriaA),
@@ -219,5 +219,20 @@ public class SuicoTests
         };
 
         Suico.Classificar(js, partidas).Select(l => l.Id).Should().Equal(js);
+    }
+
+    // ── Sorteio (5º critério, Maikon 18/12) ────────────────────────────────────
+
+    [Fact]
+    public void NumeroDoSorteio_MesmaEtapa_SempreOMesmo_EOutraEtapaSorteiaDeNovo()
+    {
+        var (a, b) = (Guid.NewGuid(), Guid.NewGuid());
+        var rodada = Guid.NewGuid();
+        Suico.NumeroDoSorteio(rodada, a).Should().Be(Suico.NumeroDoSorteio(rodada, a));
+
+        // Os mesmos dois em 400 etapas: cada um na frente perto da metade das vezes
+        var vezesA = Enumerable.Range(0, 400).Select(_ => Guid.NewGuid())
+            .Count(r => Suico.NumeroDoSorteio(r, a) < Suico.NumeroDoSorteio(r, b));
+        vezesA.Should().BeInRange(130, 270);
     }
 }

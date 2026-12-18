@@ -8,8 +8,8 @@ Três pedidos do Maikon em 18/12.
   - Se o pedido já tinha um Pix aberto com outro valor, ele é cancelado antes de sair o novo, para o cliente não ter dois códigos válidos.
   - Quando o Pix cai, a venda entra no Financeiro com o desconto. A mensagem do WhatsApp também mostra o desconto.
   - Só a loja dá desconto. O cliente que abre o pedido vê o Pix que a loja deixou aberto.
-- **Liguinha, confronto direto:** dois jogadores empatados em pontos, % dos adversários e % dos adversários deles são separados pela partida entre os dois. Se não se enfrentaram, empataram, ou são três ou mais, continua valendo a ordem de inscrição.
-- **Manual da Liguinha no site:** em `/liga`, botões **Ler o manual** (abre no celular, sem baixar) e **Baixar em PDF**. A parte do desempate já traz o confronto direto.
+- **Liguinha, confronto direto:** dois jogadores empatados em pontos, % dos adversários e % dos adversários deles são separados pela partida entre os dois. Se não se enfrentaram, empataram, ou são três ou mais, o sistema sorteia, como na regra oficial do Pokémon. Antes valia a ordem de inscrição. As etapas já encerradas não mudam.
+- **Manual da Liguinha no site:** em `/liga`, botões **Ler o manual** (abre no celular, sem baixar) e **Baixar em PDF**. A parte do desempate já traz o confronto direto e o sorteio.
 - **Liga:** a tabela do painel mostra quantas vezes cada jogador ficou em 1º, 2º e 3º. Em "Minha Liga", o jogador vê os próprios pódios.
 
 ## [v1.105.7] — 2026-12-04
