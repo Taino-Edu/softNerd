@@ -1,5 +1,11 @@
 # Changelog — Santuário Nerd
 
+## [v1.106.1] — 2026-12-18
+
+### Minha Liga: ver as temporadas anteriores
+- Em "Minha Liga", na aba **Temporada**, o jogador escolhe o ano e vê posição, pontos, pódios, decks e etapas daquela temporada. Antes só aparecia o ano atual, e a temporada 2026 sumiria da tela dele em 1º de janeiro.
+- Os botões de ano só aparecem quando há mais de uma temporada. Até o fim de 2026, a tela continua igual.
+
 ## [v1.106.0] — 2026-12-18
 
 ### Desconto no Pix da pré-venda, confronto direto na Liguinha e manual no site
