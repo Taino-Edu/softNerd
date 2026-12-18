@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Manual da Liguinha — Santuário Nerd</title>
+<!-- Vira PDF pelo Chrome (página 108×192 mm, formato de celular). Regras: docs/liguinha.md, Suico.cs, RegraDePontosLiga.cs -->
+<style>
+  @font-face { font-family: Pixel; src: url('../../frontend/node_modules/@fontsource/press-start-2p/files/press-start-2p-latin-400-normal.woff2'); }
+  @page { size: 108mm 192mm; margin: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root { --noite: #0F1B33; --azul: #1E4FD6; --amarelo: #FFE45E; --papel: #F6F8FD; --texto: #1B2740; --suave: #55627D; --linha: #D8E0F0; }
+  body { font: 10.5pt/1.42 'Segoe UI', Arial, sans-serif; color: var(--texto); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .pg { width: 108mm; height: 192mm; padding: 9mm 8mm 12mm; background: var(--papel); position: relative; overflow: hidden; break-after: page; }
+  .pg:last-child { break-after: auto; }
+  .pg > footer { position: absolute; left: 8mm; right: 8mm; bottom: 5mm; display: flex; justify-content: space-between; font-size: 7.5pt; color: var(--suave); }
+  h1, h2 { font-family: Pixel, monospace; font-weight: 400; }
+  h2 { font-size: 12pt; line-height: 1.5; color: var(--azul); margin-bottom: 3.5mm; }
+  h3 { font-size: 11.5pt; margin: 4.5mm 0 1.2mm; color: var(--noite); }
+  p + p { margin-top: 2mm; }
+  .card { background: #fff; border: .3mm solid var(--linha); border-radius: 3mm; padding: 3.2mm 3.6mm; margin-top: 3mm; }
+  .card h3:first-child { margin-top: 0; }
+  .nota { background: #FFF6C4; border-radius: 3mm; padding: 3mm 3.6mm; margin-top: 3.5mm; }
+  ol { list-style: none; counter-reset: p; }
+  ol li { counter-increment: p; position: relative; padding-left: 10mm; margin-top: 3.4mm; min-height: 7mm; }
+  ol li::before { content: counter(p); position: absolute; left: 0; top: 0; width: 7mm; height: 7mm; border-radius: 2mm; background: var(--azul); color: #fff; font: 8pt/7.2mm Pixel, monospace; text-align: center; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th { font-size: 8.5pt; font-weight: 600; color: var(--suave); text-align: right; padding: 1mm 1mm; }
+  td { text-align: right; padding: 1.5mm 1mm; border-top: .3mm solid var(--linha); }
+  th:first-child, td:first-child { text-align: left; }
+  .conta { font-weight: 700; color: var(--azul); }
+  .grande { font: 17pt/1.3 Pixel, monospace; color: var(--azul); }
+
+  .capa { background: var(--noite); color: #fff; display: flex; flex-direction: column; }
+  .capa img { width: 30mm; display: block; margin-bottom: 11mm; }
+  .capa h1 { font-size: 22pt; line-height: 1.45; color: var(--amarelo); }
+  .capa .sub { font-size: 12.5pt; margin-top: 4mm; color: #DCE5FA; }
+  .capa .resumo { margin-top: auto; margin-bottom: 4mm; border-top: .3mm solid #3A4A70; padding-top: 5mm; }
+  .capa .resumo p { padding-left: 6mm; position: relative; }
+  .capa .resumo p::before { content: ''; position: absolute; left: 0; top: 1.7mm; width: 2.4mm; height: 2.4mm; background: var(--amarelo); }
+  .capa > footer { color: #A9B7D6; }
+</style>
+</head>
+<body>
+
+<section class="pg capa">
+  <img src="../../frontend/public/logo-santuario.webp" alt="Santuário Nerd">
+  <h1>MANUAL DA LIGUINHA</h1>
+  <p class="sub">Como entrar, lançar o resultado e entender o seu win rate.</p>
+  <div class="resumo">
+    <p><strong>Vitória vale 3 pontos</strong>, empate vale 1.</p>
+    <p><strong>Os dois jogadores lançam</strong> o resultado no celular.</p>
+    <p><strong>Bye dá 3 pontos</strong>, mas não mexe no win rate.</p>
+    <p><strong>Toda noite jogada</strong> soma na Liga do mês.</p>
+  </div>
+  <footer><span>santuarionerd.com.br/liga</span><span>Dezembro de 2026</span></footer>
+</section>
+
+<section class="pg">
+  <h2>CHEGOU NA LOJA</h2>
+  <ol>
+    <li>Abra <strong>santuarionerd.com.br/liga</strong> e toque em <strong>Sou jogador</strong>. Entre com a sua conta da loja.</li>
+    <li>Já está inscrito? Toque em <strong>Estou aqui</strong>. Se não, digite o <strong>código de 5 letras e números</strong> que o organizador passar. Noite com inscrição paga: inscreva-se e pague antes.</li>
+    <li>Escolha o seu <strong>deck</strong>. É ele que aparece no telão e entra na sua estatística.</li>
+    <li>Espere os pareamentos. A sua mesa aparece sozinha na tela.</li>
+  </ol>
+  <div class="nota">
+    <p><strong>Deck:</strong> dá para trocar só até sair a 1ª rodada.</p>
+    <p>Escreva sempre <strong>o mesmo nome</strong>. “Zoroark” e “Zoroark ex” contam como dois decks, e o win rate fica dividido entre eles. Salvar em <strong>Meus decks</strong> evita isso.</p>
+  </div>
+  <div class="card">
+    <h3>Use sempre a mesma conta</h3>
+    <p>Pontos e win rate ficam na conta. Com duas contas, a sua pontuação se divide.</p>
+  </div>
+  <footer><span>Manual da Liguinha</span><span>2</span></footer>
+</section>
+
+<section class="pg">
+  <h2>NA MESA</h2>
+  <ol>
+    <li>Vá para a mesa que aparece no celular, monte o setup e ponha o <strong>Pokémon básico em campo</strong>.</li>
+    <li>Toque em <strong>Estou pronto</strong>. O relógio começa quando o organizador mandar.</li>
+    <li>Acabou? Toque em <strong>Venci</strong>, <strong>Empatei</strong> ou <strong>Perdi</strong>. O oponente faz o mesmo no celular dele.</li>
+    <li>Se os dois lançaram a mesma coisa, o resultado fecha na hora.</li>
+  </ol>
+  <div class="nota">
+    <p><strong>Deu diferente?</strong> Enquanto a partida não fechar, é só tocar no resultado certo. Se não resolver, ou se já fechou errado, chame o organizador.</p>
+  </div>
+  <div class="card">
+    <h3>Vai ver a comanda?</h3>
+    <p>Pode sair da tela à vontade, você continua no torneio. <strong>Abandonar torneio</strong> é só para quem vai embora.</p>
+    <p>Tocou sem querer? Use <strong>Voltar pro torneio</strong>. Você joga a partir da próxima rodada.</p>
+  </div>
+  <footer><span>Manual da Liguinha</span><span>3</span></footer>
+</section>
+
+<section class="pg">
+  <h2>PONTOS DA NOITE</h2>
+  <table>
+    <tr><th>Resultado</th><th>Pontos</th></tr>
+    <tr><td>Vitória</td><td class="conta">3</td></tr>
+    <tr><td>Bye (ficou sem oponente)</td><td class="conta">3</td></tr>
+    <tr><td>Empate</td><td class="conta">1</td></tr>
+    <tr><td>Derrota</td><td class="conta">0</td></tr>
+  </table>
+  <h3>Contra quem eu jogo?</h3>
+  <p>A 1ª rodada é sorteada. Depois, você enfrenta quem tem pontuação parecida com a sua, sem repetir oponente sempre que der.</p>
+  <h3>Quantas rodadas?</h3>
+  <p>O normal é 3 rodadas com 5 a 8 jogadores e 4 rodadas com 9 a 16. Ninguém é eliminado.</p>
+  <h3>O que é o bye?</h3>
+  <p>Com número ímpar de jogadores, um fica sem oponente e ganha a rodada. Vai para quem está mais embaixo na tabela e ainda não teve bye.</p>
+  <div class="nota">
+    <p><strong>Chegou atrasado?</strong> Você entra na próxima rodada. A rodada que perdeu não dá pontos.</p>
+  </div>
+  <footer><span>Manual da Liguinha</span><span>4</span></footer>
+</section>
+
+<section class="pg">
+  <h2>SEU WIN RATE</h2>
+  <p>É a porcentagem de partidas que você venceu.</p>
+  <div class="card">
+    <p class="conta">vitórias ÷ partidas jogadas</p>
+    <p>Empate conta como partida jogada, mas não como vitória. Bye não conta, porque não teve partida.</p>
+  </div>
+  <h3>Exemplo: uma noite de 4 rodadas</h3>
+  <table>
+    <tr><th>Rodada</th><th>Pontos</th><th>Win rate</th></tr>
+    <tr><td>1. Bye</td><td>3</td><td>não conta</td></tr>
+    <tr><td>2. Venceu</td><td>3</td><td>vitória</td></tr>
+    <tr><td>3. Perdeu</td><td>0</td><td>derrota</td></tr>
+    <tr><td>4. Venceu</td><td>3</td><td>vitória</td></tr>
+    <tr><td><strong>Total</strong></td><td class="conta">9</td><td class="conta">2 de 3 = 67%</td></tr>
+  </table>
+  <div class="nota">
+    <p><strong>“Na tabela da noite aparecem 3 vitórias!”</strong> Isso mesmo: lá o bye entra como vitória, porque vale os pontos. No win rate, ele fica de fora.</p>
+  </div>
+  <h3>Onde eu vejo?</h3>
+  <p>No ranking em <strong>/liga</strong>, ao lado das suas vitórias, empates e derrotas. Por deck, em <strong>Minha conta</strong>, aba <strong>Campeonatos</strong>, no quadro <strong>Minha Liga</strong>.</p>
+  <footer><span>Manual da Liguinha</span><span>5</span></footer>
+</section>
+
+<section class="pg">
+  <h2>O % DO TELÃO É OUTRO</h2>
+  <p>A porcentagem do telão <strong>não é o seu win rate</strong>. É a média dos seus adversários e serve para desempatar.</p>
+  <p>A ideia é simples: com os mesmos pontos, fica na frente quem enfrentou gente mais forte.</p>
+  <h3>Exemplo: Ana jogou contra três</h3>
+  <table>
+    <tr><th>Adversário</th><th>Campanha</th><th>Conta como</th></tr>
+    <tr><td>Beto</td><td>2V 1D</td><td>67%</td></tr>
+    <tr><td>Caio</td><td>1V 2D</td><td>33%</td></tr>
+    <tr><td>Duda</td><td>0V 3D</td><td>25% (mínimo)</td></tr>
+    <tr><td><strong>Ana no telão</strong></td><td></td><td class="conta">média = 42%</td></tr>
+  </table>
+  <div class="card">
+    <h3>As regras dessa conta</h3>
+    <p>Cada adversário conta no mínimo 25%. Empate vale meia vitória. Bye não entra.</p>
+  </div>
+  <h3>Empatou em pontos? A ordem é:</h3>
+  <ol style="margin-top:-1mm">
+    <li style="margin-top:2mm">Maior % dos adversários.</li>
+    <li style="margin-top:1mm">Maior % dos adversários dos seus adversários.</li>
+    <li style="margin-top:1mm">Quem se inscreveu primeiro.</li>
+  </ol>
+  <footer><span>Manual da Liguinha</span><span>6</span></footer>
+</section>
+
+<section class="pg">
+  <h2>A LIGA DO MÊS</h2>
+  <p>No fim da noite, a sua colocação vira pontos na Liga. É a soma deles que decide o ranking do mês.</p>
+  <table style="margin-top:3mm">
+    <tr><th>Colocação na noite</th><th>Pontos na Liga</th></tr>
+    <tr><td>1º lugar</td><td class="conta">11</td></tr>
+    <tr><td>2º lugar</td><td class="conta">8</td></tr>
+    <tr><td>3º lugar</td><td class="conta">6</td></tr>
+    <tr><td>4º lugar</td><td class="conta">4</td></tr>
+    <tr><td>Do 5º em diante</td><td class="conta">1</td></tr>
+  </table>
+  <p style="margin-top:2.5mm">Já está incluído 1 ponto de participação para todo mundo.</p>
+  <div class="card">
+    <h3>Empatou no mês?</h3>
+    <p>Fica na frente quem jogou mais noites. Se continuar igual, quem venceu mais noites. Igual em tudo, os dois dividem a posição.</p>
+  </div>
+  <div class="nota">
+    <p><strong>Win rate não dá pontos na Liga.</strong> Dá para ter 100% em uma noite só e ficar atrás de quem veio em todas.</p>
+  </div>
+  <h3>Ficou com dúvida?</h3>
+  <p>Fale com o organizador antes de a noite ser encerrada. Depois disso, os resultados não mudam mais.</p>
+  <footer><span>Manual da Liguinha</span><span>7</span></footer>
+</section>
+
+</body>
+</html>
