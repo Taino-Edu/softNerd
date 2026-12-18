@@ -52,6 +52,8 @@ public class LigaJogadorStatsDto
     public int Pontos { get; init; }
     public int Etapas { get; init; }
     public int Titulos { get; init; }
+    public int Segundos { get; init; }
+    public int Terceiros { get; init; }
     public int Top4 { get; init; }
     /// <summary>0 = só tem lançamento manual.</summary>
     public int MelhorColocacao { get; init; }
@@ -346,6 +348,8 @@ public class LigaEstatisticasService(AppDbContext db)
                 Posicao = r.Position, UserId = r.UserId, Nome = r.PlayerName, Pontos = r.TotalPoints,
                 Etapas = r.EventsPlayed, MelhorColocacao = r.BestPlacement, Decks = r.Decks,
                 Titulos = minhas?.Count(x => x.Placement == 1) ?? 0,
+                Segundos = minhas?.Count(x => x.Placement == 2) ?? 0,
+                Terceiros = minhas?.Count(x => x.Placement == 3) ?? 0,
                 Top4 = minhas?.Count(x => x.Placement <= 4) ?? 0,
                 Vitorias = ved.V, Empates = ved.E, Derrotas = ved.D, PctVitoria = Pct(ved.V, ved.E, ved.D),
                 DeckPrincipal = deckPrincipal,

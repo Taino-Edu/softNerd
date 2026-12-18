@@ -166,7 +166,9 @@ export default function LigaMetricasPage() {
                         <th className="text-left py-2">Jogador</th>
                         <th className="py-2 px-2 text-right">Pts</th>
                         <th className="py-2 px-2 text-right" title="Etapas jogadas">Etapas</th>
-                        <th className="py-2 px-2 text-right" title="Etapas vencidas">Títulos</th>
+                        <th className="py-2 px-2 text-right" title="Vezes em 1º lugar">1º</th>
+                        <th className="py-2 px-2 text-right" title="Vezes em 2º lugar">2º</th>
+                        <th className="py-2 px-2 text-right" title="Vezes em 3º lugar">3º</th>
                         <th className="py-2 px-2 text-right hidden md:table-cell" title="Vezes entre os 4 primeiros">Top 4</th>
                         <th className="py-2 px-2 text-right hidden md:table-cell" title="Vitórias-Empates-Derrotas nas partidas do suíço">V-E-D</th>
                         <th className="py-2 px-4 text-right hidden sm:table-cell" title="% de vitória nas partidas (sem bye)">% vit.</th>
@@ -190,6 +192,8 @@ export default function LigaMetricasPage() {
                           <td className="py-2 px-2 text-right font-bold text-white tabular-nums">{l.pontos}</td>
                           <td className="py-2 px-2 text-right text-gray-300 tabular-nums">{l.etapas}</td>
                           <td className="py-2 px-2 text-right text-gray-300 tabular-nums">{l.titulos || '—'}</td>
+                          <td className="py-2 px-2 text-right text-gray-300 tabular-nums">{l.segundos || '—'}</td>
+                          <td className="py-2 px-2 text-right text-gray-300 tabular-nums">{l.terceiros || '—'}</td>
                           <td className="py-2 px-2 text-right text-gray-300 tabular-nums hidden md:table-cell">{l.top4 || '—'}</td>
                           <td className="py-2 px-2 text-right text-gray-300 tabular-nums hidden md:table-cell">
                             {l.vitorias + l.empates + l.derrotas > 0 ? `${l.vitorias}-${l.empates}-${l.derrotas}` : '—'}

@@ -546,14 +546,22 @@ public class TorneioService
     {
         var participantes = await _db.ChampionshipParticipants
             .Where(p => p.ChampionshipId == championshipId)
-            .Select(p => new { p.Id, p.PlayerNumber, p.User.Name, p.UserId, p.DesistiuNaRodada, p.DeckName,
+            .Select(p => new { p.Id, p.Placement, p.User.Name, p.UserId, p.DesistiuNaRodada, p.DeckName,
                                p.User.PokemonFavorito, p.User.PokemonFavoritoShiny })
             .ToListAsync();
         var historico = await HistoricoAsync(championshipId);
+        var primeiraRodada = await _db.TorneioRodadas
+            .Where(r => r.ChampionshipId == championshipId && r.Numero == 1)
+            .Select(r => r.Id).FirstOrDefaultAsync();
 
         // Só aparece na tabela quem jogou pelo menos uma partida
         var jogaram = historico.SelectMany(h => h.B is null ? new[] { h.A } : new[] { h.A, h.B.Value }).ToHashSet();
-        var ordem = participantes.Where(p => jogaram.Contains(p.Id)).OrderBy(p => p.PlayerNumber).ToList();
+        // Empate total: sorteio (Maikon, 18/12). Etapa encerrada fica com a colocação gravada — as de antes
+        // do sorteio saíram pela ordem de inscrição e já valeram ponto na Liga.
+        var ordem = participantes.Where(p => jogaram.Contains(p.Id))
+            .OrderBy(p => p.Placement ?? int.MaxValue)
+            .ThenBy(p => Suico.NumeroDoSorteio(primeiraRodada, p.Id))
+            .ToList();
         var porId = ordem.ToDictionary(p => p.Id);
 
         return Suico.Classificar(ordem.Select(p => p.Id).ToList(), historico)

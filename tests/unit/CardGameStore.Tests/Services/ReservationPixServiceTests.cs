@@ -197,4 +197,85 @@ public class ReservationPixServiceTests
         inter.Verify(i => i.CriarCobrancaAsync(It.IsAny<IntegrationConfig>(), It.IsAny<int>(),
             It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string>()), Times.Never);
     }
+
+    // ── Desconto escolhido pela loja ao gerar (Maikon, 18/12: "eu clico nos 5% e ele gera o pix") ──
+
+    private static Ator Loja() => new(Guid.NewGuid(), "Maikon", true);
+
+    [Theory]
+    [InlineData(5, 1425, 75)]
+    [InlineData(0, 1500, 0)]
+    [InlineData(33, 1005, 495)]
+    public async Task GerarPelaTela_ComDesconto_CobraMenosEGravaODesconto(int percent, int cobrado, int desconto)
+    {
+        var db = CreateDb();
+        var (groupId, _) = await SeedCarrinhoAsync(db);
+
+        var r = await Cobranca(db, CreateInterMock(), new PixReconciliationResult { Status = "ATIVA" })
+            .GerarAsync(groupId, Loja(), percent);
+
+        r.ValorEmReais.Should().Be(cobrado / 100m);
+        var pix = await db.PixCobrancas.AsNoTracking().SingleAsync();
+        pix.ValorEmCentavos.Should().Be(cobrado);
+        (pix.DescontoEmCentavos ?? 0).Should().Be(desconto, "a venda registrada na baixa usa este valor");
+    }
+
+    [Fact]
+    public async Task GerarPelaTela_ClienteMandandoDesconto_Recusa()
+    {
+        var db = CreateDb();
+        var (groupId, cliente) = await SeedCarrinhoAsync(db);
+        var inter = CreateInterMock();
+
+        var gerar = () => Cobranca(db, inter, new PixReconciliationResult { Status = "ATIVA" })
+            .GerarAsync(groupId, new Ator(cliente.Id, cliente.Name, false), 50);
+
+        (await gerar.Should().ThrowAsync<PedidoException>()).Which.Status.Should().Be(403);
+        (await db.PixCobrancas.AnyAsync()).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task GerarPelaTela_DescontoComPixCheioAberto_DerrubaOCheioAntes()
+    {
+        var (db, groupId, _) = await SeedComPixVencendoAsync(40); // R$ 15 aberto, no prazo
+        var inter = CreateInterMock();
+        inter.Setup(i => i.RemoverCobrancaAsync(It.IsAny<IntegrationConfig>(), "txantigo"))
+             .ReturnsAsync(new PixCobrancaResult { Status = "REMOVIDA_PELO_USUARIO_RECEBEDOR" });
+
+        var r = await Cobranca(db, inter, new PixReconciliationResult { Status = "ATIVA" }).GerarAsync(groupId, Loja(), 5);
+
+        r.TxId.Should().NotBe("txantigo");
+        r.DescontoEmReais.Should().Be(0.75m);
+        (await db.PixCobrancas.CountAsync(p => p.Status == "ATIVA")).Should().Be(1, "um QR pagável por pedido");
+    }
+
+    [Fact]
+    public async Task GerarPelaTela_MesmoDescontoDeNovo_DevolveOMesmoPix_EOClienteTambem()
+    {
+        var db = CreateDb();
+        var (groupId, cliente) = await SeedCarrinhoAsync(db);
+        var cobranca = Cobranca(db, CreateInterMock(), new PixReconciliationResult { Status = "ATIVA" });
+
+        var primeiro = await cobranca.GerarAsync(groupId, Loja(), 5);
+        var repetido = await cobranca.GerarAsync(groupId, Loja(), 5);
+        var doCliente = await cobranca.GerarAsync(groupId, new Ator(cliente.Id, cliente.Name, false));
+
+        repetido.TxId.Should().Be(primeiro.TxId);
+        doCliente.TxId.Should().Be(primeiro.TxId, "o cliente abre o Pix que a loja deixou com desconto");
+        doCliente.ValorEmReais.Should().Be(14.25m);
+    }
+
+    [Fact]
+    public async Task GerarPelaTela_InterNaoCancelaOAntigo_NaoGeraOutro()
+    {
+        var (db, groupId, _) = await SeedComPixVencendoAsync(40);
+        var inter = CreateInterMock();
+        inter.Setup(i => i.RemoverCobrancaAsync(It.IsAny<IntegrationConfig>(), "txantigo"))
+             .ReturnsAsync(new PixCobrancaResult { Error = "fora do ar" });
+
+        var gerar = () => Cobranca(db, inter, new PixReconciliationResult { Status = "ATIVA" }).GerarAsync(groupId, Loja(), 5);
+
+        (await gerar.Should().ThrowAsync<PedidoException>()).Which.Status.Should().Be(502);
+        (await db.PixCobrancas.SingleAsync()).Status.Should().Be("ATIVA");
+    }
 }

@@ -4,10 +4,13 @@ namespace CardGameStore.Services.Interfaces;
 
 public interface IReservationPixService
 {
+    /// <param name="descontoPercent">Desconto escolhido pela loja ao gerar (0–99). Null = ninguém escolheu:
+    /// reaproveita o Pix aberto como ele estiver.</param>
     Task<ReservationPixResult> GerarAsync(
         Guid groupId,
         Guid solicitanteId,
         bool podeGerarParaTerceiros = false,
+        int? descontoPercent = null,
         CancellationToken cancellationToken = default);
 }
 

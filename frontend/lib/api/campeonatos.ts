@@ -176,7 +176,9 @@ export interface SaveLigaMensalManualEntry {
 /** Métricas da Liga num período (semana seg–dom, mês ou temporada), calculadas na hora. */
 export type PeriodoLiga = 'semana' | 'mes' | 'ano'
 export interface LigaJogadorStats {
-  posicao: number; userId: string; nome: string; pontos: number; etapas: number; titulos: number; top4: number
+  posicao: number; userId: string; nome: string; pontos: number; etapas: number; titulos: number
+  /** Vezes em 2º e em 3º lugar no período */
+  segundos: number; terceiros: number; top4: number
   /** 0 = só lançamento manual */
   melhorColocacao: number
   vitorias: number; empates: number; derrotas: number

@@ -109,7 +109,9 @@ CardGameStore/
 - Pontos 3/1/0. Bye vale vitória e vai pro último colocado que ainda não teve.
 - Rodada 1 sorteada; depois, por grupos de pontuação, sem repetir oponente (com backtracking quando travar).
 - Desempate padrão Play! Pokémon: OWP, depois OOWP, com piso de 25%; desistente continua contando
-  como oponente.
+  como oponente. Continuou igual e são só dois: confronto direto (v1.106.0). Sem confronto, ou com
+  três ou mais empatados: sorteio automático, como no manual oficial (`Suico.NumeroDoSorteio`, calculado da
+  1ª rodada, então não muda entre consultas). Etapa encerrada fica com a colocação gravada.
 - Número de rodadas sugerido por `ceil(log2(jogadores))`; o organizador pode mudar.
 
 **Cuidados de concorrência** (mesma linha do Pix e do crediário)

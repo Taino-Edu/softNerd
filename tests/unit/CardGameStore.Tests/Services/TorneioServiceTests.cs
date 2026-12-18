@@ -255,6 +255,51 @@ public class TorneioServiceTests
         (await amb.Db.Timers.AsNoTracking().SingleAsync()).State.Should().Be(TimerState.Stopped);
     }
 
+    /// <summary>4 jogadores e 1 rodada: os dois vencedores empatam em tudo e não se enfrentaram.</summary>
+    private static async Task<(Ambiente Amb, List<Guid> Empatados)> ComEmpateTotalAsync()
+    {
+        var amb = Criar(4);
+        await InscreverEEntrarTodosAsync(amb);
+        await amb.Torneio.GerarRodadaAsync(amb.Ch.Id);
+        await FecharRodadaAsync(amb, 1);
+        var rodada = await amb.Db.TorneioRodadas.Where(r => r.ChampionshipId == amb.Ch.Id).Select(r => r.Id).SingleAsync();
+        var vencedores = await amb.Db.TorneioPartidas.Where(p => p.RodadaId == rodada).Select(p => p.ParticipanteAId).ToListAsync();
+        return (amb, vencedores.OrderBy(id => Suico.NumeroDoSorteio(rodada, id)).ToList());
+    }
+
+    [Fact]
+    public async Task Classificacao_EmpateTotalSemConfronto_VaiProSorteio_EEncerrarGravaAMesmaOrdem()
+    {
+        var (amb, sorteados) = await ComEmpateTotalAsync();
+
+        var aoVivo = await amb.Torneio.ClassificacaoAsync(amb.Ch.Id);
+        (aoVivo[0].Pontos, aoVivo[0].Owp, aoVivo[0].Oowp).Should().Be((aoVivo[1].Pontos, aoVivo[1].Owp, aoVivo[1].Oowp));
+        aoVivo.Take(2).Select(l => l.ParticipanteId).Should().Equal(sorteados);
+
+        await amb.Torneio.EncerrarAsync(amb.Ch.Id);
+
+        var gravados = await amb.Db.ChampionshipParticipants.AsNoTracking()
+            .Where(p => p.Placement <= 2).OrderBy(p => p.Placement).Select(p => p.Id).ToListAsync();
+        gravados.Should().Equal(sorteados);
+        (await amb.Torneio.ClassificacaoAsync(amb.Ch.Id)).Select(l => l.ParticipanteId)
+            .Should().Equal(aoVivo.Select(l => l.ParticipanteId));
+    }
+
+    [Fact]
+    public async Task Classificacao_EtapaEncerradaAntesDoSorteio_MantemAColocacaoGravada()
+    {
+        var (amb, sorteados) = await ComEmpateTotalAsync();
+        await amb.Torneio.EncerrarAsync(amb.Ch.Id);
+        // Como se a ordem de inscrição tivesse decidido ao contrário do sorteio
+        foreach (var p in await amb.Db.ChampionshipParticipants.Where(p => sorteados.Contains(p.Id)).ToListAsync())
+            p.Placement = p.Id == sorteados[0] ? 2 : 1;
+        await amb.Db.SaveChangesAsync();
+
+        var tabela = await amb.Torneio.ClassificacaoAsync(amb.Ch.Id);
+
+        tabela.Take(2).Select(l => l.ParticipanteId).Should().Equal(sorteados[1], sorteados[0]);
+    }
+
     [Fact]
     public async Task TorneioEncerrado_SomaNaLigaMensal_ComOsPontosDaColocacao()
     {

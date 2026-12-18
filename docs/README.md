@@ -9,7 +9,7 @@
 | [arquitetura/MAPA-ENDPOINTS-E-TOQUE.md](arquitetura/MAPA-ENDPOINTS-E-TOQUE.md) | Endpoints por assunto e por nível de acesso, superfície pública, e o mapa de pontos de contato (jornada do cliente) |
 | [seguranca/ANALISE-SEGURANCA.md](seguranca/ANALISE-SEGURANCA.md) | Superfície de ataque, controles, achados com severidade, STRIDE, LGPD e plano de ação |
 | [liguinha.md](liguinha.md) | Arquitetura do torneio suíço (rodadas, partidas, tempo real) |
-| [manuais/Manual-da-Liguinha.pdf](manuais/Manual-da-Liguinha.pdf) | Manual dos jogadores da Liguinha (7 páginas, formato de celular). Texto editável em [liguinha-jogador.html](manuais/liguinha-jogador.html); o PDF sai pelo "Imprimir → Salvar como PDF" do Chrome |
+| [Manual-da-Liguinha.pdf](../frontend/public/manual/Manual-da-Liguinha.pdf) | Manual dos jogadores da Liguinha (7 páginas, formato de celular). O texto mora em [liguinha.html](../frontend/public/manual/liguinha.html), que o site abre em `/liga/manual`; mudou o texto, gere o PDF de novo pelo "Imprimir → Salvar como PDF" do Chrome, na mesma pasta |
 | [operacao/BACKUP.md](operacao/BACKUP.md) | Backup do Postgres/Mongo pro Google Drive (rclone + cron) e restauração |
 | [planejamento/BACKLOG.md](planejamento/BACKLOG.md) | Backlog vivo: em andamento, esperando alguém, na fila e feito no mês |
 | [planejamento/HISTORICO.md](planejamento/HISTORICO.md) | O que foi feito nos meses anteriores (sai do backlog na virada do mês) |

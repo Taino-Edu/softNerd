@@ -95,6 +95,13 @@ public class HomologarRequest
     public int? DiscountInCents { get; init; }
 }
 
+public class GerarPixPedidoRequest
+{
+    /// <summary>Desconto que a loja escolheu pra este Pix. O cliente gera sem corpo (null).</summary>
+    [Range(0, 99)]
+    public int? DiscountPercent { get; init; }
+}
+
 /// <summary>Um item de pedido como as telas recebem.</summary>
 public sealed record PedidoItemDto(
     Guid Id,
@@ -153,11 +160,12 @@ public sealed record PagamentoRegistradoDto(string Message, int ItemCount, int D
 
 public sealed record PixPedidoGeradoDto(
     string TxId, string Status, string? PixCopiaCola, string? ImagemQrCode, DateTime? ExpiraEm,
-    decimal ValorEmReais, bool Reutilizada);
+    decimal ValorEmReais, bool Reutilizada, decimal? DescontoEmReais = null);
 
 public sealed record PixPedidoVerificadoDto(string Status, DateTime? PagoEm);
 
 /// <summary>Último Pix do pedido. HasPix=false: nunca gerou cobrança (o resto vem nulo).</summary>
 public sealed record PixPedidoStatusDto(
     bool HasPix, string? Status = null, DateTime? PagoEm = null, string? PixCopiaCola = null,
-    string? ImagemQrCode = null, DateTime? ExpiraEm = null, decimal? ValorEmReais = null);
+    string? ImagemQrCode = null, DateTime? ExpiraEm = null, decimal? ValorEmReais = null,
+    decimal? DescontoEmReais = null);

@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { pixel } from '@/lib/fontePixel'
-import { ArrowLeft, Trophy, Loader2, Swords } from 'lucide-react'
+import { ArrowLeft, Trophy, Loader2, Swords, BookOpen, Download } from 'lucide-react'
 import { ligaMensalApi, siteConfigApi, LigaMensalDto, LigaMensalMesDto, LigaEstatisticasDto } from '@/lib/api'
 import { mixHex } from '@/lib/colors'
 import SpriteDeck from '@/components/liga/SpriteDeck'
@@ -138,6 +138,18 @@ export default function LigaMensalPage() {
               <span><strong style={{ color: '#FFE45E' }}>{stats.resumo.mediaPorEtapa.toLocaleString('pt-BR')}</strong> por etapa</span>
             </div>
           )}
+
+          {/* Manual dos jogadores: arquivo em public/manual (o PDF sai do mesmo HTML) */}
+          <div className="mt-5 flex flex-wrap justify-center gap-2 text-sm font-bold">
+            <a href="/liga/manual" className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border"
+              style={{ backgroundColor: 'rgba(255,255,255,0.12)', borderColor: 'rgba(255,255,255,0.3)', color: '#FFFFFF' }}>
+              <BookOpen className="w-4 h-4" /> Ler o manual
+            </a>
+            <a href="/manual/Manual-da-Liguinha.pdf" download className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border"
+              style={{ backgroundColor: 'transparent', borderColor: 'rgba(255,255,255,0.3)', color: '#FFFFFF' }}>
+              <Download className="w-4 h-4" /> Baixar em PDF
+            </a>
+          </div>
 
           {botoesMes.length > 1 && (
             <div className="mt-6 flex gap-2 overflow-x-auto justify-start sm:justify-center pb-1 -mx-4 px-4" style={{ scrollbarWidth: 'none' }}>
