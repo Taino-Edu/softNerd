@@ -71,6 +71,8 @@ const nextConfig = {
   async rewrites() {
     const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'
     return [
+      // Manual da Liguinha: página estática em public/manual (o PDF sai do mesmo HTML)
+      { source: '/liga/manual', destination: '/manual/liguinha.html' },
       {
         source: '/api/backend/:path*',
         destination: `${apiUrl}/api/:path*`,

@@ -18,8 +18,11 @@ namespace CardGameStore.Services.Pedidos;
 
 public interface IPedidoCobrancaService
 {
-    /// <summary>Gera (ou reaproveita) o Pix do total das pré-vendas do pedido.</summary>
-    Task<PixPedidoGeradoDto> GerarAsync(Guid groupId, Ator ator);
+    /// <summary>
+    /// Gera (ou reaproveita) o Pix do total das pré-vendas do pedido. <paramref name="descontoPercent"/> é da
+    /// loja: com ele, um Pix aberto de outro valor é cancelado antes de sair o novo.
+    /// </summary>
+    Task<PixPedidoGeradoDto> GerarAsync(Guid groupId, Ator ator, int? descontoPercent = null);
 
     /// <summary>Confere no Inter se o Pix caiu; se sim, dá a baixa no pedido.</summary>
     Task<PixPedidoVerificadoDto> VerificarAsync(Guid groupId, Ator ator);
@@ -42,18 +45,30 @@ public class PedidoCobrancaService(
     InterSyncService inter, IAuditService audit, ILogger<PedidoCobrancaService> logger,
     IMemoryCache? cache = null) : IPedidoCobrancaService
 {
-    public async Task<PixPedidoGeradoDto> GerarAsync(Guid groupId, Ator ator)
+    public async Task<PixPedidoGeradoDto> GerarAsync(Guid groupId, Ator ator, int? descontoPercent = null)
     {
-        if (await DoAtorAsync(groupId, ator)) await DerrubarVencendoAsync(groupId);
+        // Desconto é decisão da loja: cliente mandando o campo na mão não leva
+        if (descontoPercent is not null && !ator.EhAdmin)
+            throw new PedidoException("Só a loja pode dar desconto no Pix.", 403);
 
-        var result = await reservationPix.GerarAsync(groupId, ator.Id, podeGerarParaTerceiros: ator.EhAdmin);
+        if (await DoAtorAsync(groupId, ator))
+        {
+            await DerrubarVencendoAsync(groupId);
+            if (descontoPercent is { } percent) await DerrubarDeOutroValorAsync(groupId, percent);
+        }
+
+        var result = await reservationPix.GerarAsync(groupId, ator.Id, podeGerarParaTerceiros: ator.EhAdmin,
+            descontoPercent: descontoPercent);
         if (!result.Success || result.Pix is null)
             throw new PedidoException(result.Error, result.StatusCode);
 
         var pix = result.Pix;
         return new PixPedidoGeradoDto(pix.TxId, pix.Status, pix.PixCopiaCola, pix.ImagemQrCode, pix.ExpiraEm,
-            pix.ValorEmReais, result.Reused);
+            pix.ValorEmReais, result.Reused, DescontoEmReais(pix));
     }
+
+    private static decimal? DescontoEmReais(PixCobranca pix) =>
+        pix.DescontoEmCentavos is > 0 and var d ? d / 100m : null;
 
     public async Task<PixPedidoVerificadoDto> VerificarAsync(Guid groupId, Ator ator)
     {
@@ -112,7 +127,8 @@ public class PedidoCobrancaService(
         // Falha na consulta ao Inter não derruba a consulta — fica o último status conhecido
         if (pix.Status == "ATIVA" && DeveConferirNoInter(pix)) await reconciliacao.ReconciliarAsync(pix);
 
-        return new PixPedidoStatusDto(true, pix.Status, pix.PagoEm, pix.PixCopiaCola, pix.ImagemQrCode, pix.ExpiraEm, pix.ValorEmReais);
+        return new PixPedidoStatusDto(true, pix.Status, pix.PagoEm, pix.PixCopiaCola, pix.ImagemQrCode, pix.ExpiraEm, pix.ValorEmReais,
+            DescontoEmReais(pix));
     }
 
     /// <summary>
@@ -190,6 +206,31 @@ public class PedidoCobrancaService(
                 pagaAgora: "O Pix deste pedido acabou de ser pago — ele está pago agora. Recarregue a tela.",
                 interRecusou: "Não deu pra trocar o Pix vencido agora. Tente de novo em instantes.",
                 motivo: "Pix vencido trocado por um novo");
+    }
+
+    /// <summary>
+    /// A loja escolheu um desconto e o pedido já tem Pix aberto com outro valor: o antigo cai antes, senão
+    /// ficam dois QRs pagáveis (o cheio, que o cliente já recebeu, e o com desconto).
+    /// </summary>
+    private async Task DerrubarDeOutroValorAsync(Guid groupId, int percent)
+    {
+        using var trava = await ReservationPixService.TravarPedidoAsync(groupId);
+        var itens = await db.ProductReservations.Include(r => r.Product).Include(r => r.Variant)
+            .Where(r => r.ReservationGroupId == groupId).ToListAsync();
+        var total = itens.Where(ReservationPixService.EntraNoPix)
+            .Sum(r => PedidoVendaService.PrecoDoPedido(r) * r.Quantity);
+        var novoValor = total - ReservationPixService.DescontoDoPercentual(total, percent);
+        if (novoValor <= 0) return; // não há o que cobrar: o GerarAsync recusa, e o Pix aberto fica
+
+        var deOutroValor = await db.PixCobrancas
+            .Where(p => p.ReservationGroupId == groupId && p.Origem == PixCobrancaOrigem.Reserva
+                     && p.Status == "ATIVA" && p.ValorEmCentavos != novoValor)
+            .ToListAsync();
+        foreach (var pix in deOutroValor)
+            await DerrubarAsync(pix,
+                pagaAgora: "O Pix deste pedido acabou de ser pago — ele está pago agora. Recarregue a tela.",
+                interRecusou: "Não deu pra trocar o Pix aberto agora, então o desconto não foi aplicado. Tente de novo em instantes.",
+                motivo: "desconto escolhido pela loja");
     }
 
     /// <summary>

@@ -90,6 +90,11 @@ export default function MinhaLiga() {
               </div>
             </div>
           </div>
+          {eu.titulos + eu.segundos + eu.terceiros > 0 && (
+            <p className="text-xs text-gray-500">
+              Pódios: <strong className="text-gray-800">{eu.titulos}× 1º · {eu.segundos}× 2º · {eu.terceiros}× 3º</strong>
+            </p>
+          )}
           {ved > 0 && (
             <p className="text-xs text-gray-500">
               Nas partidas: <strong className="text-gray-800">{eu.vitorias}V {eu.empates}E {eu.derrotas}D</strong>

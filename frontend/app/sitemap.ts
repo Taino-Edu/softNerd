@@ -18,6 +18,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE}/`,         lastModified: agora, changeFrequency: 'daily', priority: 1 },
     { url: `${SITE}/produtos`, lastModified: agora, changeFrequency: 'daily', priority: 0.9 },
     { url: `${SITE}/liga`,     lastModified: agora, changeFrequency: 'weekly', priority: 0.5 },
+    { url: `${SITE}/liga/manual`, lastModified: agora, changeFrequency: 'monthly', priority: 0.4 },
   ]
   const produtos = (await daApi<ProdutoDaLista[]>('/api/product', 3600)) ?? []
   return [

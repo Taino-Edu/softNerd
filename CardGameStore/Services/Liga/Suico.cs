@@ -4,7 +4,8 @@
 // Pontos 3/1/0. Bye vale vitória e vai pro pior colocado que ainda não teve bye.
 // Rodada 1 sorteada; depois, quem tem a mesma pontuação joga entre si, sem
 // repetir oponente (backtracking; se não houver saída, aceita a revanche).
-// Desempate padrão Play! Pokémon: OWP, depois OOWP, com piso de 25%.
+// Desempate padrão Play! Pokémon: OWP, depois OOWP, com piso de 25%; continuando igual e
+// sendo só dois, o confronto direto. Sem confronto (ou 3+ empatados), o nº do jogador.
 // Bye não entra no aproveitamento de ninguém (não é oponente de verdade).
 // =============================================================================
 
@@ -74,16 +75,40 @@ public static class Suico
         var oowp = participantes.ToDictionary(id => id, id =>
             stats[id].Oponentes.Count == 0 ? 0m : stats[id].Oponentes.Average(o => owp[o]));
 
+        // Arredondado só pra comparar: a mesma média somada em outra ordem difere na última casa do decimal
+        (int Pontos, decimal Owp, decimal Oowp) Chave(Guid id) =>
+            (stats[id].Pontos, Math.Round(owp[id], 10), Math.Round(oowp[id], 10));
+
         var ordem = participantes.Select((id, i) => (id, i)).ToDictionary(x => x.id, x => x.i);
         return participantes
-            .OrderByDescending(id => stats[id].Pontos)
-            .ThenByDescending(id => owp[id])
-            .ThenByDescending(id => oowp[id])
-            .ThenBy(id => ordem[id])
+            .GroupBy(Chave)
+            .OrderByDescending(g => g.Key.Pontos)
+            .ThenByDescending(g => g.Key.Owp)
+            .ThenByDescending(g => g.Key.Oowp)
+            .SelectMany(g => DesempatarNoConfronto(g.OrderBy(id => ordem[id]).ToList(), fechadas))
             .Select((id, i) => new LinhaClassificacao(
                 id, i + 1, stats[id].Pontos, stats[id].Vitorias, stats[id].Empates, stats[id].Derrotas,
                 Math.Round(owp[id] * 100, 2), Math.Round(oowp[id] * 100, 2)))
             .ToList();
+    }
+
+    /// <summary>
+    /// Confronto direto: só quando são exatamente dois empatados em tudo (com três, A vence B, B vence C
+    /// e C vence A não decide nada). Não jogaram entre si ou empataram: fica a ordem recebida.
+    /// </summary>
+    private static List<Guid> DesempatarNoConfronto(List<Guid> empatados, IEnumerable<PartidaSuico> fechadas)
+    {
+        if (empatados.Count != 2) return empatados;
+        var (a, b) = (empatados[0], empatados[1]);
+        var saldoDeA = fechadas
+            .Where(p => (p.A == a && p.B == b) || (p.A == b && p.B == a))
+            .Sum(p => p.Resultado switch
+            {
+                ResultadoPartida.VitoriaA => p.A == a ? 1 : -1,
+                ResultadoPartida.VitoriaB => p.A == a ? -1 : 1,
+                _ => 0,
+            });
+        return saldoDeA < 0 ? [b, a] : empatados;
     }
 
     // =========================================================================

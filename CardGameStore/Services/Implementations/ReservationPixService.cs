@@ -50,10 +50,19 @@ public sealed class ReservationPixService : IReservationPixService
         _funcionalidades = funcionalidades;
     }
 
+    /// <summary>Desconto em centavos sobre o total — a mesma conta do "Registrar pagamento" da tela.</summary>
+    internal static int DescontoDoPercentual(int totalEmCentavos, int percent) =>
+        (int)Math.Round(totalEmCentavos * percent / 100m, MidpointRounding.AwayFromZero);
+
+    /// <summary>Itens do pedido que o Pix cobra: pré-venda ativa e ainda não paga.</summary>
+    internal static bool EntraNoPix(ProductReservation r) =>
+        r.Kind == "pre_venda" && r.Status == "active" && r.ExpiresAt is not null;
+
     public async Task<ReservationPixResult> GerarAsync(
         Guid groupId,
         Guid solicitanteId,
         bool podeGerarParaTerceiros = false,
+        int? descontoPercent = null,
         CancellationToken cancellationToken = default)
     {
         // Duas mensagens "PIX" quase simultâneas não podem criar duas cobranças
@@ -83,7 +92,7 @@ public sealed class ReservationPixService : IReservationPixService
 
             // Item cancelado do carrinho não trava o resto, e o que já foi pago não entra de novo
             // na cobrança.
-            preVendas = preVendas.Where(r => r.ExpiresAt is not null).ToList();
+            preVendas = preVendas.Where(EntraNoPix).ToList();
             if (preVendas.Count == 0)
                 return ReservationPixResult.Fail(StatusCodes.Status400BadRequest, "Este pedido já está pago.");
 
@@ -91,7 +100,16 @@ public sealed class ReservationPixService : IReservationPixService
             // Pix que a loja anuncia (a mesma conta da vitrine). O desconto fica gravado na cobrança.
             var valorEmCentavos = preVendas.Sum(r => PedidoVendaService.PrecoDoPedido(r) * r.Quantity);
             int? descontoPix = null;
-            if (_funcionalidades is not null && await _funcionalidades.LigadaAsync(Funcionalidades.PixPedidoComDesconto))
+            if (descontoPercent is { } percent)
+            {
+                // Escolhido pela loja na hora de gerar: vale ele, inclusive o 0% (Maikon, 18/12)
+                var desconto = DescontoDoPercentual(valorEmCentavos, percent);
+                if (desconto > 0) { valorEmCentavos -= desconto; descontoPix = desconto; }
+                if (valorEmCentavos <= 0)
+                    return ReservationPixResult.Fail(StatusCodes.Status400BadRequest,
+                        "Com esse desconto não sobra valor pra cobrar no Pix.");
+            }
+            else if (_funcionalidades is not null && await _funcionalidades.LigadaAsync(Funcionalidades.PixPedidoComDesconto))
             {
                 var (cobrar, desconto) = await DescontoPixPedido.CalcularAsync(_db, preVendas, cancellationToken);
                 // Desconto de 100% (ou item barato arredondado a zero): não existe Pix de R$ 0 — e voltar
@@ -115,7 +133,14 @@ public sealed class ReservationPixService : IReservationPixService
                 .FirstOrDefaultAsync(cancellationToken);
 
             if (pixAtivo is not null)
+            {
+                // O de outro valor já foi derrubado pelo PedidoCobrancaService; se apareceu um agora, o cliente
+                // gerou no meio — devolver esse faria a loja mandar um QR sem o desconto que escolheu.
+                if (descontoPercent is not null && pixAtivo.ValorEmCentavos != valorEmCentavos)
+                    return ReservationPixResult.Fail(StatusCodes.Status409Conflict,
+                        "Outro Pix deste pedido foi gerado agora mesmo, com outro valor. Gere de novo.");
                 return ReservationPixResult.Ok(pixAtivo, reused: true);
+            }
 
             var cfg = await _db.IntegrationConfigs
                 .FirstOrDefaultAsync(c => c.Source == "inter", cancellationToken);

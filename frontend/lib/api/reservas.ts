@@ -30,6 +30,8 @@ export interface MyReservation {
 export interface ReservationPixStatus {
   hasPix: boolean; status?: string; pagoEm?: string
   pixCopiaCola?: string; imagemQrCode?: string; expiraEm?: string; valorEmReais?: number
+  /** Desconto já tirado do valor do QR (escolhido pela loja). */
+  descontoEmReais?: number | null
 }
 
 export interface HomologarResult {
@@ -84,9 +86,10 @@ export const reservationApi = {
   /** Cliente junta os pedidos dele ainda sem pagar num só (um Pix com o total). */
   juntarMeus: ()                                   =>
                api.post<{ groupId: string; juntados: number; naoJuntados: number }>('/api/reservations/mine/juntar'),
-  gerarPix:  (groupId: string)                     =>
-               api.post<{ txId: string; status: string; pixCopiaCola?: string; imagemQrCode?: string; expiraEm?: string; valorEmReais: number }>(
-                 `/api/reservations/group/${groupId}/pix`),
+  /** discountPercent: só o admin manda (0 = sem desconto). Pix aberto de outro valor é cancelado antes. */
+  gerarPix:  (groupId: string, discountPercent?: number) =>
+               api.post<{ txId: string; status: string; pixCopiaCola?: string; imagemQrCode?: string; expiraEm?: string; valorEmReais: number; descontoEmReais?: number | null }>(
+                 `/api/reservations/group/${groupId}/pix`, discountPercent === undefined ? undefined : { discountPercent }),
   verificarPix: (groupId: string)                  =>
                api.post<{ status: string; pagoEm?: string }>(`/api/reservations/group/${groupId}/pix/verificar`),
   getPix:    (groupId: string)                     => api.get<ReservationPixStatus>(`/api/reservations/group/${groupId}/pix`),

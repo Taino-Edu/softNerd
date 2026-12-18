@@ -3,6 +3,7 @@ using CardGameStore.DTOs;
 using CardGameStore.Services.Pedidos;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using System.Security.Claims;
 
 namespace CardGameStore.Controllers;
@@ -119,10 +120,13 @@ public class ReservationController(
     public Task<IActionResult> JuntarPedidos(Guid groupId) =>
         this.Responder(() => criacao.JuntarPedidosAbertosAsync(groupId));
 
-    // POST /api/reservations/group/{groupId}/pix — Pix do total das pré-vendas do pedido
+    // POST /api/reservations/group/{groupId}/pix — Pix do total das pré-vendas do pedido.
+    // Corpo opcional: o site e o app chamam sem; o painel manda o desconto escolhido (só Admin).
     [HttpPost("group/{groupId:guid}/pix")]
     [Authorize]
-    public Task<IActionResult> GerarPixReserva(Guid groupId) => this.Responder(() => cobranca.GerarAsync(groupId, Ator()));
+    public Task<IActionResult> GerarPixReserva(Guid groupId,
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] GerarPixPedidoRequest? req = null) =>
+        this.Responder(() => cobranca.GerarAsync(groupId, Ator(), req?.DiscountPercent));
 
     // POST /api/reservations/group/{groupId}/pix/verificar — confere no Inter se o Pix caiu
     [HttpPost("group/{groupId:guid}/pix/verificar")]

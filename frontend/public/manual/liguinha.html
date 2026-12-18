@@ -2,10 +2,16 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Como entrar na Liguinha, lançar o resultado e entender o win rate e o desempate.">
 <title>Manual da Liguinha — Santuário Nerd</title>
-<!-- Vira PDF pelo Chrome (página 108×192 mm, formato de celular). Regras: docs/liguinha.md, Suico.cs, RegraDePontosLiga.cs -->
+<link rel="icon" href="../icon-32.png">
+<!-- Fonte única do manual: no site abre em /liga/manual (rewrite no next.config) e o PDF ao lado sai dele, pelo
+     Chrome (página 108×192 mm, formato de celular). Mudou o texto? Gere o PDF de novo (docs/README.md).
+     Os caminhos "../" valem nos dois endereços e no arquivo aberto do disco.
+     Regras: docs/liguinha.md, Suico.cs, RegraDePontosLiga.cs -->
 <style>
-  @font-face { font-family: Pixel; src: url('../../frontend/node_modules/@fontsource/press-start-2p/files/press-start-2p-latin-400-normal.woff2'); }
+  @font-face { font-family: Pixel; src: url('../manual/pixel.woff2'); }
   @page { size: 108mm 192mm; margin: 0; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   :root { --noite: #0F1B33; --azul: #1E4FD6; --amarelo: #FFE45E; --papel: #F6F8FD; --texto: #1B2740; --suave: #55627D; --linha: #D8E0F0; }
@@ -38,12 +44,34 @@
   .capa .resumo p { padding-left: 6mm; position: relative; }
   .capa .resumo p::before { content: ''; position: absolute; left: 0; top: 1.7mm; width: 2.4mm; height: 2.4mm; background: var(--amarelo); }
   .capa > footer { color: #A9B7D6; }
+
+  .barra { display: none; }
+  /* No site: uma coluna corrida, sem altura fixa de página */
+  @media screen {
+    body { background: #DDE5F4; font-size: 16px; }
+    .barra { display: flex; justify-content: space-between; gap: 12px; position: sticky; top: 0; z-index: 1; padding: 10px 16px; background: var(--azul); }
+    .barra a { color: #fff; font-size: 15px; font-weight: 600; text-decoration: none; padding: 8px 4px; }
+    .barra a:last-child { background: var(--amarelo); color: var(--noite); border-radius: 10px; padding: 8px 14px; }
+    .barra a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+    .pg { width: auto; max-width: 560px; height: auto; margin: 16px auto; padding: 28px 22px; border-radius: 16px; }
+    .pg > footer { display: none; }
+    .capa { min-height: 0; }
+    .capa .resumo { margin-top: 32px; margin-bottom: 0; }
+    .capa h1 { font-size: clamp(22px, 7vw, 32px); }
+    .capa .sub { font-size: 18px; }
+    h2 { font-size: 17px; }
+    h3 { font-size: 17px; }
+    th { font-size: 13px; }
+    @media (max-width: 600px) { .pg { margin: 10px 10px; padding: 24px 18px; } }
+  }
 </style>
 </head>
 <body>
 
+<nav class="barra"><a href="/liga">← Voltar pra Liga</a><a href="/manual/Manual-da-Liguinha.pdf" download>Baixar em PDF</a></nav>
+
 <section class="pg capa">
-  <img src="../../frontend/public/logo-santuario.webp" alt="Santuário Nerd">
+  <img src="../logo-santuario.webp" alt="Santuário Nerd">
   <h1>MANUAL DA LIGUINHA</h1>
   <p class="sub">Como entrar, lançar o resultado e entender o seu win rate.</p>
   <div class="resumo">
@@ -158,6 +186,7 @@
   <ol style="margin-top:-1mm">
     <li style="margin-top:2mm">Maior % dos adversários.</li>
     <li style="margin-top:1mm">Maior % dos adversários dos seus adversários.</li>
+    <li style="margin-top:1mm">Só dois empatados: quem ganhou a partida entre eles.</li>
     <li style="margin-top:1mm">Quem se inscreveu primeiro.</li>
   </ol>
   <footer><span>Manual da Liguinha</span><span>6</span></footer>

@@ -933,7 +933,7 @@ export default function ReservasPage() {
               </button>
               {cart.expiresAt && (
                 <button onClick={() => setPixGroup(r)}
-                  title="Gerar/copiar o código Pix pra mandar no WhatsApp"
+                  title="Gerar o Pix (com desconto, se quiser) e mandar no WhatsApp"
                   className="px-2 py-1 rounded-lg bg-purple-500/10 text-purple-300 border border-purple-500/25
                              hover:bg-purple-500/20 text-[11px] font-semibold transition-colors flex items-center gap-1">
                   <QrCode className="w-3 h-3" /> Pix
@@ -1331,6 +1331,9 @@ export default function ReservasPage() {
           groupId={pixGroup.reservationGroupId}
           dark
           clienteWhatsApp={pixGroup.userWhatsApp}
+          totalEmCentavos={items
+            .filter(i => i.reservationGroupId === pixGroup.reservationGroupId && i.kind === 'pre_venda' && i.status === 'active' && i.expiresAt)
+            .reduce((s, i) => s + Math.round((i.subtotalEmReais ?? 0) * 100), 0)}
           onClose={() => setPixGroup(null)}
           onPago={load}
         />

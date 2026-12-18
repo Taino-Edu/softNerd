@@ -110,7 +110,7 @@ Mudou um componente? Confira as telas da última coluna.
 | `admin/KeyboardShortcutsOverlay` | `KeyboardShortcutsOverlay` | `app/admin/layout.tsx`<br>`components/admin/Sidebar.tsx` |
 | `admin/PdvProdutos` | `precoProdutoPdv`, `CabecalhoPdv`, `categoriasDoCatalogo`, `FotoProdutoPdv`, `AbasPdv`, `CatalogoPdv`, `PdvProdutos` | `components/admin/CadastroCarta.tsx` |
 | `admin/PdvVenda` | `PdvVenda` | `app/admin/venda-avulsa/page.tsx` |
-| `admin/PercentPicker` | `PercentPicker` | `app/admin/dashboard/page.tsx`<br>`app/admin/reservas/page.tsx`<br>`components/admin/ComandaFechamento.tsx`<br>`components/admin/PdvVenda.tsx` |
+| `admin/PercentPicker` | `PercentPicker` | `app/admin/dashboard/page.tsx`<br>`app/admin/reservas/page.tsx`<br>`components/PixReservaModal.tsx`<br>`components/admin/ComandaFechamento.tsx`<br>`components/admin/PdvVenda.tsx` |
 | `admin/ReferenciaEstoque` | `ReferenciaEstoque` | `app/admin/estoque/page.tsx` |
 | `admin/Sidebar` | `Sidebar` | `app/admin/layout.tsx` |
 | `admin/TopClientes` | `toDateInput`, `getRangeClientes`, `useTopClientes`, `TopClientesFilterBar`, `TopClientesList` | `app/admin/clientes/analises/page.tsx`<br>`app/admin/dashboard/page.tsx` |

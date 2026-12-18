@@ -174,4 +174,50 @@ public class SuicoTests
         tabela.Single(l => l.Id == c).Owp.Should().Be(25m);
         tabela.Single(l => l.Id == b).Pontos.Should().Be(3);
     }
+
+    // ── Confronto direto (4º critério, Maikon 18/12) ───────────────────────────
+
+    [Theory]
+    [InlineData(ResultadoPartida.VitoriaA, 0)] // o de nº menor venceu
+    [InlineData(ResultadoPartida.VitoriaB, 1)] // o de nº maior venceu: passa na frente
+    [InlineData(ResultadoPartida.Empate, 0)]   // não decide: nº do jogador
+    public void Classificar_DoisEmpatadosEmTudo_DecideNoConfrontoDireto(ResultadoPartida entreEles, int naFrente)
+    {
+        var js = Jogadores(4);
+        var (a, b, c, d) = (js[0], js[1], js[2], js[3]);
+        // Quem perdeu o confronto ganha do C e quem ganhou perde do D: A e B terminam com os mesmos pontos,
+        // e C e D com a mesma campanha entre si (eles se enfrentam nas duas rodadas que sobram).
+        var (venceu, perdeu) = entreEles == ResultadoPartida.VitoriaB ? (b, a) : (a, b);
+        var partidas = entreEles == ResultadoPartida.Empate
+            ? new List<PartidaSuico>
+              {
+                  new(a, b, ResultadoPartida.Empate), new(a, c, ResultadoPartida.VitoriaA), new(b, d, ResultadoPartida.VitoriaA),
+              }
+            : new List<PartidaSuico>
+              {
+                  new(a, b, entreEles),
+                  new(perdeu, c, ResultadoPartida.VitoriaA), new(venceu, d, ResultadoPartida.VitoriaB),
+                  new(c, d, ResultadoPartida.VitoriaA), new(c, d, ResultadoPartida.Empate),
+              };
+
+        var tabela = Suico.Classificar(js, partidas);
+
+        var la = tabela.Single(l => l.Id == a); var lb = tabela.Single(l => l.Id == b);
+        (la.Pontos, la.Owp, la.Oowp).Should().Be((lb.Pontos, lb.Owp, lb.Oowp), "o teste só vale com os dois empatados em tudo");
+        tabela.Where(l => l.Id == a || l.Id == b).First().Id.Should().Be(js[naFrente]);
+    }
+
+    [Fact]
+    public void Classificar_TresEmpatados_NaoUsaConfrontoDireto()
+    {
+        var js = Jogadores(3);
+        // A vence B, B vence C, C vence A: o confronto não decide, fica o nº do jogador
+        var partidas = new List<PartidaSuico>
+        {
+            new(js[0], js[1], ResultadoPartida.VitoriaA), new(js[1], js[2], ResultadoPartida.VitoriaA),
+            new(js[2], js[0], ResultadoPartida.VitoriaA),
+        };
+
+        Suico.Classificar(js, partidas).Select(l => l.Id).Should().Equal(js);
+    }
 }

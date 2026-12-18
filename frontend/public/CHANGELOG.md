@@ -1,5 +1,17 @@
 # Changelog — Santuário Nerd
 
+## [v1.106.0] — 2026-12-18
+
+### Desconto no Pix da pré-venda, confronto direto na Liguinha e manual no site
+Três pedidos do Maikon em 18/12.
+- **Desconto no Pix da pré-venda:** em Pré-vendas, o botão **Pix** agora pergunta o desconto (5%, 10%, 15%, 20% ou outro) antes de gerar o QR, e mostra quanto o cliente vai pagar. Nada é automático: sem escolher, sai o preço cheio.
+  - Se o pedido já tinha um Pix aberto com outro valor, ele é cancelado antes de sair o novo, para o cliente não ter dois códigos válidos.
+  - Quando o Pix cai, a venda entra no Financeiro com o desconto. A mensagem do WhatsApp também mostra o desconto.
+  - Só a loja dá desconto. O cliente que abre o pedido vê o Pix que a loja deixou aberto.
+- **Liguinha, confronto direto:** dois jogadores empatados em pontos, % dos adversários e % dos adversários deles são separados pela partida entre os dois. Se não se enfrentaram, empataram, ou são três ou mais, continua valendo a ordem de inscrição.
+- **Manual da Liguinha no site:** em `/liga`, botões **Ler o manual** (abre no celular, sem baixar) e **Baixar em PDF**. A parte do desempate já traz o confronto direto.
+- **Liga:** a tabela do painel mostra quantas vezes cada jogador ficou em 1º, 2º e 3º. Em "Minha Liga", o jogador vê os próprios pódios.
+
 ## [v1.105.7] — 2026-12-04
 
 ### Painel no tablet e no celular: nada sai da tela, Financeiro legível e amarelo que se lê
