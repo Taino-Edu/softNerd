@@ -69,6 +69,7 @@ Tudo que depende dele, pra resolver numa conversa só:
 9. **Cor adicional em "Personalizar Site"** — qual elemento.
 10. **Pietro: "sem baixa no estoque e fora do Financeiro"** — o único pedido dele foi cancelado em 20/10, sem venda. Item digitado na edição do crediário é só texto (não mexe em estoque nem no Financeiro); pra baixar estoque, lançar pela comanda ou pelo balcão como crediário. Confirmar como o item entrou.
 11. **1º pedido real pago no Pix** — o pedido de 13/11 (o da v1.86.1) foi pago no Pix: conferir se aparece no Financeiro do dia como Pix e fechar o item.
+12. **Liguinha: empate total na noite** (18/12) — mesmos pontos, % dos adversários e % dos adversários deles: hoje fica na frente quem se inscreveu primeiro (aconteceu em 05/11 e 17/12, 2º × 3º). Dividir a posição, confronto direto e sorteio, ou manter? Se mudar, atualizar a página 6 do manual dos jogadores (`docs/manuais/`). O win rate foi conferido nas 9 etapas (116 partidas) e está certo.
 
 ### Outros
 
