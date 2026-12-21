@@ -116,18 +116,45 @@ public sealed class PontosServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task LegadoImportaUmaVez_ComPrazoOriginal()
+    public async Task LegadoValido_ImportaUmaVezComOPrazoDoMes()
     {
+        // Vencia 1h depois da virada: compra nova não renova mais, então ganha o ciclo de dezembro.
         cliente.PointsBalance = 3000;
         cliente.PointsExpiresAt = inicio.AddHours(1);
         await db.SaveChangesAsync();
         await Ganhar(2, inicio);
         await Ganhar(3, inicio.AddMinutes(15));
-        Assert.Equal(inicio.AddHours(1), cliente.PointsExpiresAt);
+        Assert.Equal(FimDezembro, cliente.PointsExpiresAt);
         await pontos.AbrirAsync(cliente, "Sistema", null, inicio.AddHours(1));
         await db.SaveChangesAsync();
+        Assert.Equal(3005, cliente.PointsBalance);
+        var importado = await db.PontosMovimentos.SingleAsync(m => m.Tipo == "Saldo inicial");
+        Assert.Equal((3000, FimDezembro), (importado.Quantidade, importado.VenceEm));
+    }
+
+    [Fact]
+    public async Task LegadoVencido_ContinuaVencido()
+    {
+        cliente.PointsBalance = 700;
+        cliente.PointsExpiresAt = inicio.AddDays(-2);
+        await db.SaveChangesAsync();
+        await Ganhar(5, inicio);
         Assert.Equal(5, cliente.PointsBalance);
-        Assert.Single(db.PontosMovimentos.Where(m => m.Tipo == "Saldo inicial"));
+        Assert.Equal(-700, (await db.PontosMovimentos.SingleAsync(m => m.Tipo == "Expiração")).Quantidade);
+    }
+
+    [Fact]
+    public async Task LegadoComChaveDesligada_MantemOPrazoQueTinha()
+    {
+        using var cache = new Microsoft.Extensions.Caching.Memory.MemoryCache(new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions());
+        var chaves = new FuncionalidadesService(db, cache);
+        await chaves.DefinirAsync(CardGameStore.Configuration.Funcionalidades.PontosPorGanho, false, Guid.NewGuid());
+        cliente.PointsBalance = 300;
+        cliente.PointsExpiresAt = inicio.AddDays(3);
+        await db.SaveChangesAsync();
+        await new PontosService(db, chaves).AbrirAsync(cliente, "Sistema", null, inicio);
+        await db.SaveChangesAsync();
+        Assert.Equal(inicio.AddDays(3), cliente.PointsExpiresAt);
     }
 
     [Fact]
@@ -160,9 +187,12 @@ public sealed class PontosServiceTests : IDisposable
     public async Task VencimentoDeMadrugada_AvisaNaVespera_SemEmailMantemSininho()
     {
         cliente.Email = null;
-        cliente.PointsBalance = 123;
-        cliente.PointsExpiresAt = inicio.Date.AddDays(30).AddHours(4);
         await db.SaveChangesAsync();
+        await Ganhar(123, inicio);
+        var madrugada = inicio.Date.AddDays(30).AddHours(4);
+        await db.PontosLotes.ExecuteUpdateAsync(s => s.SetProperty(l => l.VenceEm, madrugada));
+        await db.Users.ExecuteUpdateAsync(s => s.SetProperty(u => u.PointsExpiresAt, madrugada));
+        db.ChangeTracker.Clear();
         var avisos = new PontosAvisoService(db, pontos, email.Object, push.Object, NullLogger<PontosAvisoService>.Instance);
         await avisos.ExecutarRodadaAsync(inicio.AddDays(29));
         Assert.Contains("01:00", (await db.Notifications.SingleAsync()).Body);

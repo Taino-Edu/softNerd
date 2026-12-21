@@ -173,6 +173,11 @@ public sealed class ContaPontos(AppDbContext db, User cliente, string origem, Gu
         // Prazo que o extrato já conhecia não diz nada sobre os pontos novos.
         var conhecido = lotes.Count > 0 ? lotes[0].VenceEm : ultimo?.VenceEm;
         if (ultimo != null && prazo == conhecido) prazo = null;
+        // Na virada pro ciclo mensal o saldo antigo ainda válido ganha o prazo do mês (decisão do
+        // Maikon, 21/12): sem isso, quem tinha pontos vencendo em dias os perdia mesmo comprando,
+        // porque compra nova não renova mais o saldo. Vencido continua vencido.
+        if (ultimo == null && porGanho && (prazo == null || prazo > agora) && (prazo ?? DateTime.MinValue) < ValidadeDoCredito)
+            prazo = ValidadeDoCredito;
         // A versão antiga renova o saldo inteiro a cada ganho: mantém o prazo que o cliente viu.
         if (ultimo != null && prazo != null)
             foreach (var l in lotes.Where(l => l.VenceEm < prazo)) l.VenceEm = prazo.Value;

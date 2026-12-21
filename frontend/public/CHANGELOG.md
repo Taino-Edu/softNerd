@@ -5,7 +5,7 @@
 ### Pontos de fidelidade
 - Os pontos do mês inteiro valem até o fim do dia 5 do segundo mês seguinte, no horário de Brasília. Compras de dezembro, inclusive do dia 31, valem até 5 de fevereiro. O resgate usa primeiro o que vence antes.
 - Ao entrar na conta, o cliente vê quanto vence primeiro e o desconto equivalente. Perfil → Pontos explica a regra e mostra o extrato. A equipe confere em Clientes → Histórico de pontos.
-- O saldo anterior mantém a validade registrada. Sem data anterior, aplica-se o ciclo do mês da importação.
+- Na virada, o saldo que ainda estava válido passa a valer pelo ciclo do mês da implantação: em dezembro, até 5 de fevereiro. Saldo já vencido continua vencido.
 - Lembretes no sininho, push e e-mail três dias antes e no dia do vencimento (na véspera para prazos anteriores às 10h30 de Brasília). Uma mensagem por cliente por dia, apenas para pontos ainda disponíveis.
 - Na venda do PDV dividida, a parte paga com pontos não rende mais pontos, e a divisão com cashback não acumula. É a mesma regra que a comanda já seguia.
 - No histórico, um resgate ou devolução que pega pontos de vários vencimentos aparece numa linha só, com o nome de quem fez.
