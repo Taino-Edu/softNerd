@@ -367,10 +367,11 @@ public class PdvPixServiceTests
     }
 
     [Theory]
-    [InlineData(null, 0, 50)]
-    [InlineData("Pontos", 2000, 30)]
-    [InlineData("Cashback", 2000, 0)]
-    public async Task Pontos_VendaDividida_GanhaComoNaComanda(string? segunda, int valor, int ganhos)
+    [InlineData(null, 0, 50, false)]
+    [InlineData("Pontos", 2000, 30, false)]
+    [InlineData("Cashback", 2000, 0, false)]
+    [InlineData(null, 0, 50, true)]   // pedido do site: homologar/pagar já abre a transação
+    public async Task Pontos_VendaDividida_GanhaComoNaComanda(string? segunda, int valor, int ganhos, bool naTransacaoDoPedido)
     {
         using var db = CreateDb();
         var cliente = new User { Name = "Cliente", PointsBalance = 3000, BalanceInCents = 3000, PointsExpiresAt = DateTime.UtcNow.AddDays(9) };
@@ -384,6 +385,7 @@ public class PdvPixServiceTests
         var hub = new Mock<IHubContext<ComandaHub>> { DefaultValue = DefaultValue.Mock };
         var service = new VendaAvulsaService(db, mongo.Object, NullLogger<VendaAvulsaService>.Instance,
             Mock.Of<IServiceScopeFactory>(), hub.Object);
+        await using var tx = naTransacaoDoPedido ? await db.Database.BeginTransactionAsync() : null;
 
         await service.RegisterAsync(new VendaAvulsaRequest
         {
@@ -391,7 +393,16 @@ public class PdvPixServiceTests
             Items = [new VendaAvulsaItemRequest { ProductId = produto.Id, Quantity = 1 }]
         }, AdminId, "Caixa");
 
+        if (tx != null) await tx.CommitAsync();
         Assert.Equal(ganhos, await db.PontosMovimentos.Where(m => m.Tipo == "Ganho").SumAsync(m => m.Quantidade));
+    }
+
+    [Theory]
+    [InlineData("Cashback", 0)]     // não rendeu nada: não mexe nos pontos de outras compras
+    [InlineData("Pix", 50)]
+    public async Task PontosGanhos_EstornoUsaAMesmaRegraDoRegistro(string segunda, int tirados)
+    {
+        Assert.Equal(tirados, VendaAvulsaService.PontosGanhos("Dinheiro", segunda, 5000, 3000));
     }
 
     [Fact]

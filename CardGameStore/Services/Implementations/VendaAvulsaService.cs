@@ -114,6 +114,15 @@ public class VendaAvulsaService : IVendaAvulsaService
             request.PaymentMethod, finalTotal - secondAmt, secondPm, secondAmt);
     }
 
+    /// <summary>
+    /// Mesma regra da comanda: só dinheiro, cartão ou Pix acumulam, a parte paga em pontos não
+    /// rende pontos e venda dividida com cashback não acumula. 1 ponto por R$ 1.
+    /// </summary>
+    internal static int PontosGanhos(string forma, string? segunda, int total, int principal) =>
+        !PaymentMethod.EntraNoCaixa(forma) || segunda == PaymentMethod.Cashback
+            ? 0
+            : (segunda == PaymentMethod.Pontos ? principal : total) / 100;
+
     public async Task<VendaAvulsaDto> RegisterAsync(VendaAvulsaRequest request, Guid adminId, string adminName)
     {
         var (products, variants) = await ValidarAsync(request);
@@ -236,10 +245,7 @@ public class VendaAvulsaService : IVendaAvulsaService
                    + (secondPm == PaymentMethod.Pontos ? secondAmt : 0);
         if (usados > 0 && request.UserId == null)
             throw new InvalidOperationException("Para usar pontos, selecione o cliente.");
-        // Mesma regra da comanda: o que foi pago em pontos não rende pontos, e cashback no meio não acumula.
-        var ganhos = !PaymentMethod.EntraNoCaixa(request.PaymentMethod) || secondPm == PaymentMethod.Cashback
-            ? 0
-            : (secondPm == PaymentMethod.Pontos ? primaryAmt : finalTotal) / 100;
+        var ganhos = PontosGanhos(request.PaymentMethod, secondPm, finalTotal, primaryAmt);
 
         // ── 2b. Decrementar estoque no PostgreSQL ────────────────────────────────
         // Cada baixa é um UPDATE já gravado; se uma falhar ou a venda não entrar no Mongo, as
@@ -326,9 +332,17 @@ public class VendaAvulsaService : IVendaAvulsaService
                 if (usados > 0) conta.Debitar(usados);
                 if (ganhos > 0) conta.Creditar(ganhos);
 
+                // Pedido do site (homologar/pagar) já chega numa transação: grava nela e quem
+                // abriu confirma ou desfaz. Abrir outra no mesmo contexto o EF recusa.
+                if (_db.Database.CurrentTransaction != null)
+                {
+                    await _db.SaveChangesAsync();
+                    await _collection.InsertOneAsync(venda);
+                    inserida = true;
+                }
                 // Confere concorrência antes de inserir no Mongo. Só confirma os pontos
                 // depois do insert. Nunca repetir o insert se a resposta do commit se perder.
-                await _db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+                else await _db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
                 {
                     if (inserida) throw new InvalidOperationException($"Confira os pontos da venda {venda.Id} antes de repetir.");
                     await using var tx = await _db.Database.BeginTransactionAsync();
@@ -660,11 +674,10 @@ public class VendaAvulsaService : IVendaAvulsaService
             var cashbackDevolver = (venda.PaymentMethod       == PaymentMethod.Cashback ? principal : 0)
                                  + (venda.SecondPaymentMethod == PaymentMethod.Cashback ? venda.SecondPaymentAmountInCents : 0);
 
-            // Retira os pontos de fidelidade ganhos na venda (1 ponto por R$1), sem
-            // deixar o saldo negativo caso o cliente já tenha gasto.
-            var pontosGanhosNaVenda = !PaymentMethod.EntraNoCaixa(venda.PaymentMethod)
-                ? 0                       // só dinheiro de verdade acumula fidelidade
-                : venda.TotalInCents / 100;
+            // Só vale pra venda de antes do extrato (sem lançamentos): a de agora estorna o lote
+            // dela. Mesma regra do registro, senão a venda que não rendeu nada (dividida com
+            // cashback) tiraria pontos de outras compras.
+            var pontosGanhosNaVenda = PontosGanhos(venda.PaymentMethod, venda.SecondPaymentMethod, venda.TotalInCents, principal);
 
             if (pontosDevolver > 0 || cashbackDevolver > 0 || pontosGanhosNaVenda > 0)
             {
