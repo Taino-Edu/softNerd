@@ -35,6 +35,9 @@ O banco usa `EnsureCreated` (sem migrations). Tabela/coluna nova em banco que j�
 | `pagamentos_crediario` | `PagamentoCrediario` | `PagamentosCrediario` | — | `CardGameStore/Models/PostgreSQL/PagamentoCrediario.cs` |
 | `perfis` | `Perfil` | `Perfis` | criada | `CardGameStore/Models/PostgreSQL/Perfil.cs` |
 | `pix_cobrancas` | `PixCobranca` | `PixCobrancas` | criada, colunas | `CardGameStore/Models/PostgreSQL/PixCobranca.cs` |
+| `pontos_avisos` | `PontosAviso` | `PontosAvisos` | criada | `CardGameStore/Models/PostgreSQL/Pontos.cs` |
+| `pontos_lotes` | `PontosLote` | `PontosLotes` | criada | `CardGameStore/Models/PostgreSQL/Pontos.cs` |
+| `pontos_movimentos` | `PontosMovimento` | `PontosMovimentos` | criada | `CardGameStore/Models/PostgreSQL/Pontos.cs` |
 | `product_categories` | `ProductCategory` | `ProductCategories` | colunas | `CardGameStore/Models/PostgreSQL/ProductCategory.cs` |
 | `product_reservations` | `ProductReservation` | `ProductReservations` | criada, colunas | `CardGameStore/Models/PostgreSQL/ProductReservation.cs` |
 | `product_variants` | `ProductVariant` | `ProductVariants` | criada | `CardGameStore/Models/PostgreSQL/ProductVariant.cs` |
@@ -69,6 +72,7 @@ O banco usa `EnsureCreated` (sem migrations). Tabela/coluna nova em banco que j�
 | `PixReconciliationBackgroundService` | Robô de confirmação de Pix. | `CardGameStore/Services/Implementations/PixReconciliationBackgroundService.cs` |
 | `CrediarioAvisoBackgroundService` | Roda os lembretes de vencimento do | `CardGameStore/Services/Implementations/CrediarioAvisoBackgroundService.cs` |
 | `PrecoCartasBackgroundService` | robô "Preço das cartas" (v1.92.0, chave "preco-referencia-cartas") | `CardGameStore/Services/Implementations/PrecoCartasBackgroundService.cs` |
+| `PontosAvisoBackgroundService` | — | `CardGameStore/Services/Implementations/PontosAvisoService.cs` |
 
 ## Serviços registrados (injeção de dependência)
 
@@ -125,6 +129,8 @@ O banco usa `EnsureCreated` (sem migrations). Tabela/coluna nova em banco que j�
 | Scoped | `IPixReconciliationService → PixReconciliationService` | `CardGameStore/Services/Implementations/PixReconciliationService.cs` |
 | Scoped | `CrediarioAvisoService` | `CardGameStore/Services/Implementations/CrediarioAvisoService.cs` |
 | Scoped | `CrediarioPixService` | `CardGameStore/Services/Implementations/CrediarioPixService.cs` |
+| Scoped | `PontosService` | `CardGameStore/Services/Implementations/PontosService.cs` |
+| Scoped | `PontosAvisoService` | `CardGameStore/Services/Implementations/PontosAvisoService.cs` |
 | Singleton | `IValidadorGoogle → ValidadorGoogle` | `CardGameStore/Services/Implementations/LoginGoogle.cs` |
 | Scoped | `CardGameStore.Services.Liga.TorneioService` | `CardGameStore/Services/Liga/TorneioService.cs` |
 | Scoped | `CardGameStore.Services.Liga.LigaMensalService` | `CardGameStore/Services/Liga/LigaMensalService.cs` |

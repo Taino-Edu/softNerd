@@ -16,7 +16,7 @@ import {
   QrCode, Copy, Share2, FileText,
 } from 'lucide-react'
 import Link from 'next/link'
-import { brl } from '@/lib/format'
+import { brl, dataHoraBR, dataISOBrasil, hojeBrasil } from '@/lib/format'
 import { fotoLeve } from '@/lib/fotoLeve'
 import { mixHex } from '@/lib/colors'
 import { useSiteConfig } from '@/lib/useSiteConfig'
@@ -636,6 +636,7 @@ export default function ClientePage() {
   const [products,     setProducts]     = useState<Product[]>([])
   const [categories,   setCategories]   = useState<ProductCategory[]>([])
   const [profile,      setProfile]      = useState<UserProfile | null>(null)
+  const mensal = useFuncionalidade('pontos-por-ganho')
   const [loading,      setLoading]      = useState(true)
   const [adding,       setAdding]       = useState<string | null>(null)
   const [applyingPts,  setApplyingPts]  = useState(false)
@@ -815,14 +816,20 @@ export default function ClientePage() {
     }
   }
 
+  async function atualizarSaldo(saldo: number) {
+    setProfile(prev => prev ? { ...prev, pointsBalance: saldo, pointsExpiring: 0 } : prev)
+    try { setProfile((await userApi.me()).data) }
+    catch { /* O saldo já veio da comanda. O prazo será consultado na próxima entrada. */ }
+  }
+
   async function applyPoints() {
     if (!comanda || !profile || profile.pointsBalance <= 0) return
     setApplyingPts(true)
     try {
       const { data } = await comandaApi.applyPoints(comanda.id, profile.pointsBalance)
       setComanda(data)
-      setProfile(prev => prev ? { ...prev, pointsBalance: 0 } : prev)
-      toast.success(`${profile.pointsBalance} pontos aplicados!`)
+      await atualizarSaldo(data.userPointsBalance)
+      toast.success(`${data.pointsApplied} pontos aplicados!`)
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message
       toast.error(msg || 'Erro ao aplicar pontos.')
@@ -834,10 +841,9 @@ export default function ClientePage() {
     setRemovingPts(true)
     try {
       const { data } = await comandaApi.removePoints(comanda.id)
-      const devolvidos = comanda.pointsApplied
       setComanda(data)
-      setProfile(prev => prev ? { ...prev, pointsBalance: (prev.pointsBalance ?? 0) + devolvidos } : prev)
-      toast.success('Pontos devolvidos ao saldo!')
+      await atualizarSaldo(data.userPointsBalance)
+      toast.success('Pontos removidos da comanda.')
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message
       toast.error(msg || 'Erro ao remover pontos.')
@@ -1081,6 +1087,23 @@ export default function ClientePage() {
                 <Star className="w-5 h-5" style={{ color: C.yellow }} />
               </span>
             </div>
+            <Link href="/cliente/perfil?tab=pontos" className="relative mt-4 block rounded-2xl px-3 py-3 text-xs"
+              style={{ backgroundColor: 'rgba(255,255,255,0.15)', color: '#FFFFFF' }}>
+              <div role="status">
+                {profile.pointsExpiring > 0 && profile.pointsExpiresAt ? (
+                  <>
+                    <strong className="flex items-center gap-1.5 text-sm">
+                      <Bell className="h-4 w-4" aria-hidden />
+                      {dataISOBrasil(profile.pointsExpiresAt) === hojeBrasil() ? 'Último dia para usar' : 'Próximo vencimento'}
+                    </strong>
+                    <p className="mt-1 leading-relaxed">
+                      Use <strong>{profile.pointsExpiring.toLocaleString('pt-BR')} pts ({brl(profile.pointsExpiring / 100)})</strong> até {dataHoraBR(profile.pointsExpiresAt)} (Brasília).
+                    </p>
+                  </>
+                ) : mensal && <p>Os pontos de cada mês valem até o dia 5 do segundo mês seguinte.</p>}
+              </div>
+              <span className="mt-1 block font-bold underline underline-offset-2">Como funciona e extrato de pontos</span>
+            </Link>
             {profile.balanceInCents > 0 && (
               <p className="relative mt-3 inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full" style={{ backgroundColor: 'rgba(255,255,255,0.15)' }}>
                 Cashback: {brl(profile.balanceInCents / 100)}
@@ -1205,7 +1228,7 @@ export default function ClientePage() {
                       style={{ backgroundColor: '#22c55e18', color: '#16a34a' }}>
                       <div className="flex items-center gap-2 font-bold text-xs">
                         <Star className="w-4 h-4" />
-                        {(comanda.pointsApplied / 100).toFixed(2).replace('.', ',')} pts aplicados
+                        {comanda.pointsApplied.toLocaleString('pt-BR')} pts aplicados
                       </div>
                       <Trash2 className="w-3.5 h-3.5 opacity-60" />
                     </button>

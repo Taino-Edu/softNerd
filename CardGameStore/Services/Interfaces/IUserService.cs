@@ -17,7 +17,7 @@ public interface IUserService
     /// <summary>Perfil completo do usuário logado.</summary>
     Task<UserProfileDto?> GetProfileAsync(Guid userId);
 
-    /// <summary>Adiciona pontos ao saldo de um usuário. Redefine a validade para +30 dias.</summary>
+    /// <summary>Adiciona um crédito de pontos com a validade vigente.</summary>
     Task<UserSummaryDto> AddPointsAsync(Guid userId, AddPointsRequest request, Guid adminId);
 
     /// <summary>Deduz pontos do saldo do usuário (usado ao resgatar na comanda).</summary>

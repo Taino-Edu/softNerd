@@ -6,7 +6,9 @@ import { Users, Search, Star, Plus, CreditCard, Clock, AlertCircle, Loader2, Wal
 import Link from 'next/link'
 import { Badge, BadgeTone } from '@/components/ui/Badge'
 import DeckViewerModal from '@/components/admin/DeckViewerModal'
-import { brl } from '@/lib/format'
+import { brl, dataHoraBR } from '@/lib/format'
+import ExtratoPontos from '@/components/cliente/ExtratoPontos'
+import { hasPermission } from '@/lib/auth'
 
 // ── Modal: Novo Cliente ───────────────────────────────────────────────────────
 function NovoClienteModal({ onClose, onSuccess }: { onClose: () => void; onSuccess: (u: UserSummary) => void }) {
@@ -441,10 +443,10 @@ const ORIGEM_ROTULO: Record<string, string> = { Balcao: 'Balcão', Site: 'Site',
 const ORIGEM_TONE: Record<string, BadgeTone> = { Balcao: 'neutral', Site: 'info', PreVenda: 'warning' }
 
 // ── Drawer: Histórico do cliente ───────────────────────────────────────────────
-function HistoricoDrawer({ user, onClose, onAnonimized }: { user: UserSummary; onClose: () => void; onAnonimized: () => void }) {
+function HistoricoDrawer({ user, inicial, onClose, onAnonimized }: { user: UserSummary; inicial: 'comandas' | 'pontos'; onClose: () => void; onAnonimized: () => void }) {
   const [data, setData]         = useState<ClienteHistoricoDto | null>(null)
   const [loading, setLoading]   = useState(true)
-  const [tab, setTab]           = useState<'comandas' | 'pdv' | 'crediarios' | 'campeonatos' | 'decks'>('comandas')
+  const [tab, setTab]           = useState<'comandas' | 'pontos' | 'pdv' | 'crediarios' | 'campeonatos' | 'decks'>(inicial)
   // Decks vêm de outra rota e só interessam quando o Maikon abre a aba —
   // carregar junto do histórico faria toda visita pagar por uma consulta que
   // quase ninguém usa.
@@ -456,13 +458,18 @@ function HistoricoDrawer({ user, onClose, onAnonimized }: { user: UserSummary; o
   const [anonimizing, setAnonimizing] = useState(false)
   const [carregandoMais, setCarregandoMais] = useState(false)
 
+  // O extrato é independente do histórico de compras (que também consulta o Mongo).
+  const precisaDeCompras = tab !== 'pontos' && !data
   useEffect(() => {
+    if (!precisaDeCompras) return
+    let ativo = true
     setLoading(true)
     userApi.historico(user.id)
-      .then(r => setData(r.data))
-      .catch(() => toast.error('Erro ao carregar histórico'))
-      .finally(() => setLoading(false))
-  }, [user.id])
+      .then(r => { if (ativo) setData(r.data) })
+      .catch(() => { if (ativo) toast.error('Erro ao carregar histórico') })
+      .finally(() => { if (ativo) setLoading(false) })
+    return () => { ativo = false }
+  }, [user.id, precisaDeCompras])
 
   // As comandas vêm de 50 em 50: antes a lista parava nas 50 primeiras sem avisar,
   // e quem vem muito à loja parecia ter menos comandas do que tem.
@@ -576,7 +583,14 @@ function HistoricoDrawer({ user, onClose, onAnonimized }: { user: UserSummary; o
           </div>
         </div>
 
-        {loading ? (
+        {tab === 'pontos' ? (
+          <div className="flex-1 overflow-y-auto p-5 space-y-4">
+            <button type="button" className="btn-secondary text-xs" onClick={() => setTab('comandas')}>
+              <ChevronLeft className="w-4 h-4" /> Histórico completo
+            </button>
+            <ExtratoPontos key={user.id} clienteId={user.id} />
+          </div>
+        ) : loading ? (
           <div className="flex-1 flex items-center justify-center">
             <Loader2 className="w-8 h-8 animate-spin text-brand-400" />
           </div>
@@ -623,6 +637,7 @@ function HistoricoDrawer({ user, onClose, onAnonimized }: { user: UserSummary; o
             <div className="flex gap-1 px-5 py-3 border-b border-surface-500 shrink-0 overflow-x-auto">
               {([
                 { key: 'comandas',    label: 'Comandas',   icon: <ShoppingBag className="w-3.5 h-3.5" />, count: data.totalComandas ?? data.comandas.length },
+                { key: 'pontos',      label: 'Pontos',     icon: <Star className="w-3.5 h-3.5" />, count: 0 },
                 { key: 'pdv',         label: 'Balcão e site', icon: <ShoppingCart className="w-3.5 h-3.5" />, count: data.vendasAvulsas.length },
                 { key: 'crediarios',  label: 'Crediário',  icon: <CreditCard className="w-3.5 h-3.5" />, count: data.crediarios.length },
                 { key: 'campeonatos', label: 'Campeonatos', icon: <Trophy className="w-3.5 h-3.5" />, count: data.campeonatos.length },
@@ -878,7 +893,7 @@ export default function UsuariosPage() {
   const [showNovoOperador, setShowNovoOperador] = useState(false)
   const [showRedefinirSenha, setShowRedefinirSenha] = useState(false)
   const [showEditarCliente, setShowEditarCliente] = useState(false)
-  const [showHistorico, setShowHistorico]     = useState(false)
+  const [showHistorico, setShowHistorico]     = useState<'comandas' | 'pontos' | null>(null)
   const [editandoOperador, setEditandoOperador] = useState<UserSummary | null>(null)
   const [tabSection, setTabSection]           = useState<'clientes' | 'operadores'>('clientes')
   const [tabUsuarios, setTabUsuarios]         = useState<'todos' | 'inativos'>('todos')
@@ -891,7 +906,7 @@ export default function UsuariosPage() {
     try {
       const [usersRes, credRes] = await Promise.all([
         userApi.list(q),
-        crediarioApi.list('Aberto'),
+        hasPermission('crediario') ? crediarioApi.list('Aberto') : { data: [] },
       ])
       setUsers(usersRes.data)
       // Mapeia userId → crediário aberto
@@ -1002,8 +1017,10 @@ export default function UsuariosPage() {
       )}
       {showHistorico && selected && (
         <HistoricoDrawer
+          key={selected.id}
           user={selected}
-          onClose={() => setShowHistorico(false)}
+          inicial={showHistorico}
+          onClose={() => setShowHistorico(null)}
           onAnonimized={() => { fetchUsers(); setSelected(null) }}
         />
       )}
@@ -1287,7 +1304,7 @@ export default function UsuariosPage() {
                 {selected.email && <p className="text-xs text-gray-500 mt-0.5">{selected.email}</p>}
                 <div className="grid grid-cols-2 gap-2 mt-2">
                   <button
-                    onClick={() => setShowHistorico(true)}
+                    onClick={() => setShowHistorico('comandas')}
                     className="btn-secondary text-xs py-1.5 px-3 justify-center"
                   >
                     <History className="w-3.5 h-3.5" /> Ver Histórico
@@ -1322,13 +1339,18 @@ export default function UsuariosPage() {
                 {!selected.pointsExpired && selected.pointsExpiresAt && (
                   <div className="flex items-center justify-center gap-1.5 mt-2 text-xs text-gray-500">
                     <Clock className="w-3 h-3" />
-                    Expira {new Date(selected.pointsExpiresAt).toLocaleDateString('pt-BR')}
+                    Próximo vencimento {dataHoraBR(selected.pointsExpiresAt)}
                   </div>
                 )}
                 {selected.pointsBalance === 0 && !selected.pointsExpiresAt && (
                   <p className="text-xs text-gray-400 mt-2">Sem pontos cadastrados</p>
                 )}
               </div>
+
+              <button type="button" onClick={() => setShowHistorico('pontos')}
+                className="btn-secondary w-full justify-center text-sm">
+                <History className="w-4 h-4" /> Histórico de pontos
+              </button>
 
               {/* Adicionar Pontos */}
               <div className="space-y-3">
@@ -1364,9 +1386,6 @@ export default function UsuariosPage() {
                     : <><Plus className="w-4 h-4" /> Adicionar Pontos</>
                   }
                 </button>
-                <p className="text-xs text-gray-400 text-center">
-                  Validade renovada para 30 dias após cada adição
-                </p>
               </div>
 
               {/* Cashback */}

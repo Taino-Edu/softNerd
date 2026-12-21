@@ -112,14 +112,15 @@ const SECOES: Secao[] = [
     cor: '#C084FC',
     itens: [
       { t: 'Cadastrar cliente', d: 'Clique em "Novo Cliente". Nome é obrigatório; CPF, WhatsApp e e-mail são opcionais, mas ajudam na identificação.' },
-      { t: 'Pontos Maikon', d: 'A cada R$1 gasto, o cliente ganha 1 ponto. Os pontos expiram em 30 dias após a última compra e podem ser usados como desconto.' },
+      { t: 'Pontos Maikon', d: 'Cada R$ 1 elegível gera 1 ponto. Os pontos do mês valem até o fim do dia 5 do segundo mês seguinte, em Brasília. Os de dezembro, por exemplo, valem até 5 de fevereiro. O resgate usa primeiro o que vence antes.' },
+      { t: 'Histórico de pontos', d: 'Em Clientes, selecione a pessoa e abra Histórico de pontos. Veja o saldo, os próximos vencimentos e, nos detalhes de cada lançamento, a origem e os saldos antes e depois.' },
       { t: 'Pontos não acumulam com cashback', d: 'Se qualquer parte do pagamento usar cashback, o cliente não acumula pontos naquela venda.' },
       { t: 'Adicionar pontos manualmente', d: 'Selecione o cliente no painel e informe a quantidade de pontos e o motivo (ex: "Campeonato de Pokémon").' },
       { t: 'Cashback (Saldo)', d: 'Diferente de pontos — é saldo em reais que o cliente pode usar como pagamento. Crédite ou débite manualmente pelo painel.' },
       { t: 'Histórico completo', d: 'Clique em "Ver Histórico" no painel do cliente para ver todas as comandas, vendas no caixa, crediários e campeonatos em um único lugar.' },
     ],
     dicas: [
-      'Pontos e cashback são coisas diferentes: pontos têm validade de 30 dias; cashback é saldo em reais sem validade.',
+      'Pontos têm vencimento mensal. Cashback é saldo em reais sem validade.',
       'Para redefinir a senha de um cliente, use o botão "Redefinir Senha" no painel lateral.',
     ],
   },

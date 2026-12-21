@@ -128,10 +128,13 @@ public class UserServiceTests
     // ── Adicionar pontos ──────────────────────────────────────────────────────
 
     [Fact]
-    public async Task AddPoints_DeveSomarAoSaldoEResetarValidade()
+    public async Task AddPoints_ChaveDesligada_DeveSomarAoSaldoEResetarValidade()
     {
-        var db      = CreateDb(nameof(AddPoints_DeveSomarAoSaldoEResetarValidade));
-        var service = CreateService(db);
+        var db = CreateDb(nameof(AddPoints_ChaveDesligada_DeveSomarAoSaldoEResetarValidade));
+        using var cache = new Microsoft.Extensions.Caching.Memory.MemoryCache(new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions());
+        var chaves = new FuncionalidadesService(db, cache);
+        await chaves.DefinirAsync(Configuration.Funcionalidades.PontosPorGanho, false, Guid.NewGuid());
+        var service = new UserService(db, NullLogger<UserService>.Instance, new PontosService(db, chaves));
         var adminId = Guid.NewGuid();
 
         var user = MakeCustomer("Luis", points: 50, expiresAt: DateTime.UtcNow.AddDays(5));

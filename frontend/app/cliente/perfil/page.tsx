@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import ContaCrediarioCliente from '@/components/cliente/ContaCrediarioCliente'
+import ExtratoPontos from '@/components/cliente/ExtratoPontos'
 import { useComandaPelaConta, BotaoAbrirComanda } from '@/components/cliente/AbrirComandaPelaConta'
 import {
   userApi, UserProfile, crediarioApi, CrediariosDto, comandaApi, ComandaDto, championshipApi, MyParticipation,
@@ -269,6 +270,7 @@ export default function PerfilPage() {
   const router = useRouter()
   const site = useSiteConfig()
   const comprovanteCompra = useFuncionalidade('comprovante-compra') === true
+  const pontosMensais = useFuncionalidade('pontos-por-ganho')
   const [profile,        setProfile]        = useState<UserProfile | null>(null)
   const [crediarios,     setCrediarios]     = useState<CrediariosDto[]>([])
   const [history,        setHistory]        = useState<ComandaDto[]>([])
@@ -747,13 +749,20 @@ export default function PerfilPage() {
             {/* ── TAB: PONTOS ── */}
             {tab === 'pontos' && (
               <div className="space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
+                <ExtratoPontos />
                 <div className="bg-white border border-gray-100 rounded-2xl p-5 shadow-sm">
                   <p className="text-xs font-black text-[#1E4FD6] uppercase tracking-widest mb-3">Como funcionam os pontos</p>
                   <ul className="space-y-2.5 text-sm text-gray-700">
-                    <li className="flex gap-2.5"><span className="w-6 h-6 rounded-full bg-[#EAF0FD] text-[#1E4FD6] text-xs font-black flex items-center justify-center shrink-0">1</span>Você ganha pontos a cada compra na loja.</li>
+                    <li className="flex gap-2.5"><span className="w-6 h-6 rounded-full bg-[#EAF0FD] text-[#1E4FD6] text-xs font-black flex items-center justify-center shrink-0">1</span>Identifique-se na compra. Cada R$ 1 em compras elegíveis gera 1 ponto.</li>
                     <li className="flex gap-2.5"><span className="w-6 h-6 rounded-full bg-[#EAF0FD] text-[#1E4FD6] text-xs font-black flex items-center justify-center shrink-0">2</span><span><strong>100 pontos = R$ 1,00</strong> de desconto.</span></li>
                     <li className="flex gap-2.5"><span className="w-6 h-6 rounded-full bg-[#EAF0FD] text-[#1E4FD6] text-xs font-black flex items-center justify-center shrink-0">3</span>Na comanda, toque em usar pontos — o desconto sai na hora.</li>
                   </ul>
+                  {pontosMensais && (
+                    <p className="mt-3 text-sm leading-relaxed text-gray-700">
+                      Comprou em dezembro, mesmo no dia 31? Use esses pontos até <strong>5 de fevereiro, às 23h59</strong> (Brasília).
+                      {' '}Os pontos de janeiro valem até 5 de março. Novas compras não prorrogam o prazo anterior.
+                    </p>
+                  )}
                   {isExpired && (
                     <div className="mt-4 p-3 bg-red-50 border border-red-100 rounded-xl flex items-center gap-3 text-red-500 text-xs font-medium">
                       <AlertCircle className="w-4 h-4 shrink-0" />

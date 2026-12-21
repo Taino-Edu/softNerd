@@ -197,7 +197,7 @@ const MANUAL: ManualSection[] = [
     color: 'text-purple-400',
     steps: [
       { title: 'Cadastrar cliente', desc: 'Clique em "Novo Cliente". Nome é obrigatório; CPF, WhatsApp e e-mail são opcionais mas ajudam na identificação.' },
-      { title: 'Pontos Maikon', desc: 'A cada R$1 gasto, o cliente ganha 1 ponto. Os pontos expiram em 30 dias após a última compra. Use para dar desconto em comandas e vendas avulsas.' },
+      { title: 'Pontos Maikon', desc: 'Os pontos de cada mês valem até o dia 5 do segundo mês seguinte. Consulte Histórico de pontos na ficha do cliente para conferir os vencimentos e os resgates.' },
       { title: 'Adicionar pontos manualmente', desc: 'Selecione o cliente no painel e informe a quantidade de pontos e o motivo (ex: "Campeonato de Pokémon").' },
       { title: 'Cashback (Saldo)', desc: 'Diferente de pontos — é saldo em reais que o cliente pode usar como pagamento. Crédite ou débite manualmente pelo painel.' },
       { title: 'Histórico completo', desc: 'Clique em "Ver Histórico" no painel do cliente para ver todas as comandas, vendas no caixa, crediários e campeonatos do cliente em um único lugar.' },

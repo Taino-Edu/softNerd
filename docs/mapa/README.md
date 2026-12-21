@@ -170,6 +170,21 @@ Catálogo **único** em dois espelhos — forma nova ou regra mudada é uma linh
 - **Robô novo** (BackgroundService) chama `BatimentoRobos.Iniciou` antes da 1ª espera, `Bateu` no fim de cada volta e
   `Falhou` no catch — senão o Vigia não percebe quando ele para.
 
+### Pontos de fidelidade
+- Saldo, vencimento e extrato passam por `PontosService` e `ContaPontos`. Cada crédito cria um lote,
+  cada parcela usada registra o lote de origem. Salvar junto com a operação. Em `users`, o saldo é
+  consolidado e `points_expires_at` é o próximo vencimento. Conferir a validade antes de usar o saldo.
+- `PontosService.VencimentoMensal` usa o mês de Brasília e o fim do dia 5 do segundo mês seguinte.
+  Cada compra tem seu lote. A ficha e o aviso somam os lotes com o mesmo prazo.
+- Uma operação por cliente de cada vez: `PontosService.TravarAsync` antes de ler a comanda/venda que vai mudar
+  (solta no fim do escopo). Quem percorre vários clientes chama `Liberar()` a cada um.
+- Saldo mudado fora do extrato (SQL manual, versão antiga no ar) vira lançamento "Ajuste" na próxima operação:
+  vale o saldo do cadastro e a venda nunca trava por isso.
+- `PontosAvisoService` importa saldos antigos e vence lotes. A chave `pontos-por-ganho` controla a
+  validade mensal e os avisos (sininho, push e e-mail). Desligada, o próximo ganho renova o saldo por 30 dias.
+- Aviso na entrada em `/cliente`, extrato em `ExtratoPontos.tsx` no perfil e em Clientes → Histórico de pontos.
+  A rota do cliente não expõe o autor nem o motivo.
+
 ### Crediário
 | O quê | Onde |
 |---|---|

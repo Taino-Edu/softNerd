@@ -15,11 +15,13 @@ public class UserService : IUserService
 {
     private readonly AppDbContext          _db;
     private readonly ILogger<UserService>  _logger;
+    private readonly PontosService _pontos;
 
-    public UserService(AppDbContext db, ILogger<UserService> logger)
+    public UserService(AppDbContext db, ILogger<UserService> logger, PontosService? pontos = null)
     {
         _db     = db;
         _logger = logger;
+        _pontos = pontos ?? new(db);
     }
 
     public async Task<IEnumerable<UserSummaryDto>> GetAllAsync(string? search = null, string? role = null)
@@ -38,23 +40,26 @@ public class UserService : IUserService
                 (u.WhatsApp != null && u.WhatsApp.Contains(search)));
         }
 
-        var users = await query
+        var users = await query.AsNoTracking()
             .OrderBy(u => u.Name)
             .ToListAsync();
+        await _pontos.AtualizarLeituraAsync(users);
 
         return users.Select(MapToSummary);
     }
 
     public async Task<UserSummaryDto?> GetByIdAsync(Guid id)
     {
-        var user = await _db.Users.FindAsync(id);
+        var user = await _db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == id);
+        if (user != null) await _pontos.AtualizarLeituraAsync([user]);
         return user == null ? null : MapToSummary(user);
     }
 
     public async Task<UserProfileDto?> GetProfileAsync(Guid userId)
     {
-        var user = await _db.Users.FindAsync(userId);
+        var user = await _db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId);
         if (user == null) return null;
+        await _pontos.AtualizarLeituraAsync([user]);
 
         return new UserProfileDto
         {
@@ -66,7 +71,8 @@ public class UserService : IUserService
             ProfileImageUrl = user.ProfileImageUrl,
             Role            = user.Role,
             PointsBalance   = GetEffectivePoints(user),
-            PointsExpiresAt = user.PointsExpiresAt,
+            PointsExpiring  = await _pontos.QuantidadeProximoVencimentoAsync(user),
+            PointsExpiresAt = user.PointsExpiresAt is DateTime prazo ? DateTime.SpecifyKind(prazo, DateTimeKind.Utc) : null,
             PointsExpired   = IsExpired(user),
             BalanceInCents  = user.BalanceInCents,
             CreatedAt       = user.CreatedAt,
@@ -86,13 +92,8 @@ public class UserService : IUserService
         var user = await _db.Users.FindAsync(userId)
             ?? throw new InvalidOperationException("Usuário não encontrado.");
 
-        // Expira pontos antigos se já vencidos antes de somar
-        if (IsExpired(user))
-            user.PointsBalance = 0;
-
-        user.PointsBalance   += request.Points;
-        user.PointsExpiresAt  = DateTime.UtcNow.AddDays(30);
-        user.UpdatedAt        = DateTime.UtcNow;
+        var conta = await _pontos.AbrirAsync(user, "Admin", adminId);
+        conta.Creditar(request.Points, request.Reason);
 
         await _db.SaveChangesAsync();
 
@@ -108,15 +109,8 @@ public class UserService : IUserService
         var user = await _db.Users.FindAsync(userId)
             ?? throw new InvalidOperationException("Usuário não encontrado.");
 
-        if (IsExpired(user))
-            throw new InvalidOperationException("Os pontos deste usuário estão expirados.");
-
-        if (user.PointsBalance < points)
-            throw new InvalidOperationException(
-                $"Saldo insuficiente. Disponível: {user.PointsBalance} pontos, solicitado: {points}.");
-
-        user.PointsBalance -= points;
-        user.UpdatedAt      = DateTime.UtcNow;
+        var conta = await _pontos.AbrirAsync(user, "Débito", null);
+        conta.Debitar(points);
         await _db.SaveChangesAsync();
     }
 
@@ -344,7 +338,7 @@ public class UserService : IUserService
     // ── Helpers ───────────────────────────────────────────────────────────────
 
     private static bool IsExpired(User user) =>
-        user.PointsExpiresAt.HasValue && user.PointsExpiresAt.Value < DateTime.UtcNow;
+        user.PointsExpiresAt.HasValue && user.PointsExpiresAt.Value <= DateTime.UtcNow;
 
     private static int GetEffectivePoints(User user) =>
         IsExpired(user) ? 0 : user.PointsBalance;
@@ -375,7 +369,7 @@ public class UserService : IUserService
         PerfilId        = user.PerfilId,
         PerfilNome      = user.Perfil?.Nome,
         PointsBalance   = IsExpired(user) ? 0 : user.PointsBalance,
-        PointsExpiresAt = user.PointsExpiresAt,
+        PointsExpiresAt = user.PointsExpiresAt is DateTime prazo ? DateTime.SpecifyKind(prazo, DateTimeKind.Utc) : null,
         PointsExpired   = IsExpired(user),
         BalanceInCents  = user.BalanceInCents,
         IsActive        = user.IsActive,

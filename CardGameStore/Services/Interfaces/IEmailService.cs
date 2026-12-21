@@ -28,6 +28,8 @@ public interface IEmailService
     /// </summary>
     Task SendCrediarioLembreteAsync(string toEmail, string toName, string assunto, string mensagem);
 
+    Task SendPontosLembreteAsync(string toEmail, string toName, string assunto, string mensagem);
+
     // ── Campeonatos ───────────────────────────────────────────────────────────
 
     /// <summary>Comprovante da inscrição com a vaga garantida (v1.98.0). Datas já em Brasília.</summary>

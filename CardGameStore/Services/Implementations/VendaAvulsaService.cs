@@ -27,13 +27,15 @@ public class VendaAvulsaService : IVendaAvulsaService
     private readonly IHubContext<ComandaHub>        _hub;
     private readonly IEmailService?                 _email;
 
+    private readonly PontosService _pontos;
     private const string CollectionName = "vendas_avulsas";
 
     public VendaAvulsaService(
         AppDbContext db, IMongoDatabase mongo, ILogger<VendaAvulsaService> logger,
-        IServiceScopeFactory scopeFactory, IHubContext<ComandaHub> hub, IEmailService? email = null)
+        IServiceScopeFactory scopeFactory, IHubContext<ComandaHub> hub, IEmailService? email = null, PontosService? pontos = null)
     {
         _email        = email;
+        _pontos = pontos ?? new(db);
         _db           = db;
         _collection   = mongo.GetCollection<VendaAvulsa>(CollectionName);
         _logger       = logger;
@@ -111,6 +113,15 @@ public class VendaAvulsaService : IVendaAvulsaService
         return new VendaAvulsaTotais(total, discountInCents, discountPercentStored, finalTotal,
             request.PaymentMethod, finalTotal - secondAmt, secondPm, secondAmt);
     }
+
+    /// <summary>
+    /// Mesma regra da comanda: só dinheiro, cartão ou Pix acumulam, a parte paga em pontos não
+    /// rende pontos e venda dividida com cashback não acumula. 1 ponto por R$ 1.
+    /// </summary>
+    internal static int PontosGanhos(string forma, string? segunda, int total, int principal) =>
+        !PaymentMethod.EntraNoCaixa(forma) || segunda == PaymentMethod.Cashback
+            ? 0
+            : (segunda == PaymentMethod.Pontos ? principal : total) / 100;
 
     public async Task<VendaAvulsaDto> RegisterAsync(VendaAvulsaRequest request, Guid adminId, string adminName)
     {
@@ -230,6 +241,12 @@ public class VendaAvulsaService : IVendaAvulsaService
         var secondAmt             = totais.SegundoValorEmCentavos;
         var primaryAmt            = totais.PrimeiroValorEmCentavos;
 
+        var usados = (request.PaymentMethod == PaymentMethod.Pontos ? primaryAmt : 0)
+                   + (secondPm == PaymentMethod.Pontos ? secondAmt : 0);
+        if (usados > 0 && request.UserId == null)
+            throw new InvalidOperationException("Para usar pontos, selecione o cliente.");
+        var ganhos = PontosGanhos(request.PaymentMethod, secondPm, finalTotal, primaryAmt);
+
         // ── 2b. Decrementar estoque no PostgreSQL ────────────────────────────────
         // Cada baixa é um UPDATE já gravado; se uma falhar ou a venda não entrar no Mongo, as
         // anteriores voltam (senão a nova tentativa — a tela do Pix tenta de novo — baixaria duas vezes).
@@ -304,13 +321,53 @@ public class VendaAvulsaService : IVendaAvulsaService
             ProductIsPreVenda          = request.ProductIsPreVenda,
         };
 
+        bool inserida = false;
         try
         {
-            await _collection.InsertOneAsync(venda);
+            if (request.UserId is Guid clienteId && (usados > 0 || ganhos > 0))
+            {
+                var cliente = await _db.Users.FindAsync(clienteId)
+                    ?? throw new InvalidOperationException("Cliente não encontrado.");
+                var conta = await _pontos.AbrirAsync(cliente, $"PDV {venda.Id}", adminId);
+                if (usados > 0) conta.Debitar(usados);
+                if (ganhos > 0) conta.Creditar(ganhos);
+
+                // Pedido do site (homologar/pagar) já chega numa transação: grava nela e quem
+                // abriu confirma ou desfaz. Abrir outra no mesmo contexto o EF recusa.
+                if (_db.Database.CurrentTransaction != null)
+                {
+                    await _db.SaveChangesAsync();
+                    await _collection.InsertOneAsync(venda);
+                    inserida = true;
+                }
+                // Confere concorrência antes de inserir no Mongo. Só confirma os pontos
+                // depois do insert. Nunca repetir o insert se a resposta do commit se perder.
+                else await _db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+                {
+                    if (inserida) throw new InvalidOperationException($"Confira os pontos da venda {venda.Id} antes de repetir.");
+                    await using var tx = await _db.Database.BeginTransactionAsync();
+                    await _db.SaveChangesAsync(acceptAllChangesOnSuccess: false);
+                    await _collection.InsertOneAsync(venda);
+                    inserida = true;
+                    await tx.CommitAsync();
+                    _db.ChangeTracker.AcceptAllChanges();
+                });
+            }
+            else
+            {
+                await _collection.InsertOneAsync(venda);
+                inserida = true;
+            }
         }
         catch
         {
-            await DevolverEstoqueAsync(baixados, products);
+            // O conciliador Pix pode salvar uma pendência neste mesmo contexto.
+            foreach (var e in _db.ChangeTracker.Entries().Where(e => e.Entity is PontosLote or PontosMovimento).ToList())
+                e.State = EntityState.Detached;
+            if (request.UserId is Guid uid && _db.Users.Local.FirstOrDefault(u => u.Id == uid) is { } u)
+                await _db.Entry(u).ReloadAsync();
+            if (!inserida) await DevolverEstoqueAsync(baixados, products);
+            else _logger.LogError("Venda {VendaId} gravada no Mongo com confirmação de pontos pendente.", venda.Id);
             throw;
         }
 
@@ -421,23 +478,6 @@ public class VendaAvulsaService : IVendaAvulsaService
                         crediario.Id, userId, primaryAmt / 100m);
                 }
             }
-            else if (pm == PaymentMethod.Pontos)
-            {
-                if (user.PointsExpiresAt.HasValue && user.PointsExpiresAt.Value < DateTime.UtcNow)
-                    throw new InvalidOperationException("Os pontos deste cliente estão expirados.");
-
-                // UPDATE atômico: debita pontos somente se o saldo for suficiente (evita race condition)
-                var rows = await _db.Users
-                    .Where(u => u.Id == userId && u.PointsBalance >= primaryAmt)
-                    .ExecuteUpdateAsync(s => s
-                        .SetProperty(u => u.PointsBalance, u => u.PointsBalance - primaryAmt)
-                        .SetProperty(u => u.UpdatedAt, DateTime.UtcNow));
-                if (rows == 0)
-                    throw new InvalidOperationException(
-                        $"Saldo de pontos insuficiente. Cliente tem {user.PointsBalance} pts, método principal custa {primaryAmt} pts.");
-                _logger.LogInformation(
-                    "Usuário {UserId} usou {Pts} pontos (principal) em venda avulsa.", userId, primaryAmt);
-            }
             else if (pm == PaymentMethod.Cashback)
             {
                 var rows = await _db.Users
@@ -452,7 +492,7 @@ public class VendaAvulsaService : IVendaAvulsaService
                     "Usuário {UserId} usou R$ {Valor:N2} de cashback (principal) em venda avulsa.", userId, primaryAmt / 100m);
             }
 
-            // Aplica o segundo método de pagamento (Cashback ou Pontos como complemento)
+            // Os pontos já foram processados junto com a gravação da venda.
             if (secondPm == PaymentMethod.Cashback)
             {
                 var rows = await _db.Users
@@ -464,18 +504,6 @@ public class VendaAvulsaService : IVendaAvulsaService
                     throw new InvalidOperationException(
                         $"Saldo cashback insuficiente para o segundo pagamento. Disponível: {Common.Dinheiro.Brl(user.BalanceInCents / 100m)}.");
                 _logger.LogInformation("Usuário {UserId} usou R$ {Amt:N2} de cashback como segundo pagamento.", userId, secondAmt / 100m);
-            }
-            else if (secondPm == PaymentMethod.Pontos)
-            {
-                var rows = await _db.Users
-                    .Where(u => u.Id == userId && u.PointsBalance >= secondAmt)
-                    .ExecuteUpdateAsync(s => s
-                        .SetProperty(u => u.PointsBalance, u => u.PointsBalance - secondAmt)
-                        .SetProperty(u => u.UpdatedAt, DateTime.UtcNow));
-                if (rows == 0)
-                    throw new InvalidOperationException(
-                        $"Saldo de pontos insuficiente para o segundo pagamento. Disponível: {user.PointsBalance} pts.");
-                _logger.LogInformation("Usuário {UserId} usou {Pts} pontos como segundo pagamento.", userId, secondAmt);
             }
 
             await _db.SaveChangesAsync();
@@ -499,42 +527,6 @@ public class VendaAvulsaService : IVendaAvulsaService
                     throw new InvalidOperationException(
                         $"Saldo cashback insuficiente para o segundo pagamento. Disponível: {Common.Dinheiro.Brl(user.BalanceInCents / 100m)}.");
                 _logger.LogInformation("Usuário {UserId} usou R$ {Amt:N2} de cashback como segundo pagamento.", userId, secondAmt / 100m);
-            }
-            else if (secondPm == PaymentMethod.Pontos)
-            {
-                var rows = await _db.Users
-                    .Where(u => u.Id == userId && u.PointsBalance >= secondAmt)
-                    .ExecuteUpdateAsync(s => s
-                        .SetProperty(u => u.PointsBalance, u => u.PointsBalance - secondAmt)
-                        .SetProperty(u => u.UpdatedAt, DateTime.UtcNow));
-                if (rows == 0)
-                    throw new InvalidOperationException(
-                        $"Saldo de pontos insuficiente para o segundo pagamento. Disponível: {user.PointsBalance} pts.");
-                _logger.LogInformation("Usuário {UserId} usou {Pts} pontos como segundo pagamento.", userId, secondAmt);
-            }
-
-            // Acumula pontos de fidelidade: 1 ponto por R$1 gasto
-            var pontosGanhos = finalTotal / 100;
-            if (pontosGanhos > 0)
-            {
-                var expirado = user.PointsExpiresAt.HasValue && user.PointsExpiresAt.Value < DateTime.UtcNow;
-                if (expirado)
-                    await _db.Users
-                        .Where(u => u.Id == userId)
-                        .ExecuteUpdateAsync(s => s
-                            .SetProperty(u => u.PointsBalance, pontosGanhos)
-                            .SetProperty(u => u.PointsExpiresAt, DateTime.UtcNow.AddDays(30))
-                            .SetProperty(u => u.UpdatedAt, DateTime.UtcNow));
-                else
-                    await _db.Users
-                        .Where(u => u.Id == userId)
-                        .ExecuteUpdateAsync(s => s
-                            .SetProperty(u => u.PointsBalance, u => u.PointsBalance + pontosGanhos)
-                            .SetProperty(u => u.PointsExpiresAt, DateTime.UtcNow.AddDays(30))
-                            .SetProperty(u => u.UpdatedAt, DateTime.UtcNow));
-                _logger.LogInformation(
-                    "Usuário {UserId} ganhou {Pontos} pontos em venda avulsa {VendaId}.",
-                    userId, pontosGanhos, venda.Id);
             }
         }
 
@@ -620,6 +612,13 @@ public class VendaAvulsaService : IVendaAvulsaService
         var venda = await _collection.Find(Builders<VendaAvulsa>.Filter.Eq(v => v.Id, id)).FirstOrDefaultAsync()
             ?? throw new KeyNotFoundException($"Venda avulsa {id} não encontrada.");
 
+        // Na fila do cliente a venda é lida de novo: outro estorno pode ter terminado na espera.
+        if (venda.UserId is Guid dono)
+        {
+            await _pontos.TravarAsync(dono);
+            venda = await _collection.Find(Builders<VendaAvulsa>.Filter.Eq(v => v.Id, id)).FirstOrDefaultAsync() ?? venda;
+        }
+
         if (venda.Cancelada)
             throw new InvalidOperationException("Esta venda já foi estornada.");
 
@@ -675,18 +674,18 @@ public class VendaAvulsaService : IVendaAvulsaService
             var cashbackDevolver = (venda.PaymentMethod       == PaymentMethod.Cashback ? principal : 0)
                                  + (venda.SecondPaymentMethod == PaymentMethod.Cashback ? venda.SecondPaymentAmountInCents : 0);
 
-            // Retira os pontos de fidelidade ganhos na venda (1 ponto por R$1), sem
-            // deixar o saldo negativo caso o cliente já tenha gasto.
-            var pontosGanhosNaVenda = !PaymentMethod.EntraNoCaixa(venda.PaymentMethod)
-                ? 0                       // só dinheiro de verdade acumula fidelidade
-                : venda.TotalInCents / 100;
+            // Só vale pra venda de antes do extrato (sem lançamentos): a de agora estorna o lote
+            // dela. Mesma regra do registro, senão a venda que não rendeu nada (dividida com
+            // cashback) tiraria pontos de outras compras.
+            var pontosGanhosNaVenda = PontosGanhos(venda.PaymentMethod, venda.SecondPaymentMethod, venda.TotalInCents, principal);
 
             if (pontosDevolver > 0 || cashbackDevolver > 0 || pontosGanhosNaVenda > 0)
             {
                 var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == userId);
                 if (user is not null)
                 {
-                    user.PointsBalance  = Math.Max(0, user.PointsBalance + pontosDevolver - pontosGanhosNaVenda);
+                    var conta = await _pontos.AbrirAsync(user, $"PDV {venda.Id}", adminId);
+                    await conta.EstornarAsync(pontosDevolver, pontosGanhosNaVenda, venda.SoldAt);
                     user.BalanceInCents = Math.Max(0, user.BalanceInCents + cashbackDevolver);
                     user.UpdatedAt      = DateTime.UtcNow;
                 }
