@@ -1,6 +1,6 @@
 # Changelog — Santuário Nerd
 
-## [v1.107.0] — 2026-12-18
+## [v1.107.0] — 2026-12-21
 
 ### Pontos de fidelidade
 - Os pontos do mês inteiro valem até o fim do dia 5 do segundo mês seguinte, no horário de Brasília. Compras de dezembro, inclusive do dia 31, valem até 5 de fevereiro. O resgate usa primeiro o que vence antes.
