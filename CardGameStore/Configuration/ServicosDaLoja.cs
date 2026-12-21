@@ -196,6 +196,10 @@ public static class ServicosDaLoja
         services.AddHostedService<CrediarioAvisoBackgroundService>();
         services.AddHostedService<PrecoCartasBackgroundService>();
 
+        services.AddScoped<PontosService>();
+        services.AddScoped<PontosAvisoService>();
+        services.AddHostedService<PontosAvisoBackgroundService>();
+
         // Entrar com Google: confere o ID token (sem chave secreta)
         services.AddSingleton<IValidadorGoogle, ValidadorGoogle>();
 

@@ -499,7 +499,7 @@ public class LgpdController : ControllerBase
             {
                 pontos           = user.PointsBalance,
                 pontosExpiraEm   = user.PointsExpiresAt.HasValue
-                    ? user.PointsExpiresAt.Value.ToString("dd/MM/yyyy")
+                    ? Common.Brasilia.ParaBrasilia(user.PointsExpiresAt.Value).ToString("dd/MM/yyyy")
                     : "—",
                 cashbackReais    = user.BalanceInReais,
             };

@@ -168,6 +168,15 @@ public class UserController : ControllerBase
         return Ok(user);
     }
 
+    [HttpGet("me/pontos")]
+    public async Task<IActionResult> MeusPontos([FromServices] PontosService pontos, [FromQuery] int? antes = null) =>
+        await pontos.ExtratoAsync(GetUserId(), false, antes) is { } extrato ? Ok(extrato) : NotFound();
+
+    [HttpGet("{id:guid}/pontos")]
+    [Authorize(Policy = "AdminOnly")]
+    public async Task<IActionResult> ExtratoPontos(Guid id, [FromServices] PontosService pontos, [FromQuery] int? antes = null) =>
+        await pontos.ExtratoAsync(id, true, antes) is { } extrato ? Ok(extrato) : NotFound();
+
     /// <summary>Adiciona pontos ao saldo de um cliente (Admin).</summary>
     [HttpPost("{id:guid}/points")]
     [Authorize(Policy = "AdminOnly")]

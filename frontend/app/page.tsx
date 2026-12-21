@@ -169,6 +169,7 @@ export default function LandingPage() {
   // descer a tela toda pra ler pontos e nem ver os dias"): Próximos Torneios (com o calendário) e Ganhe pontos vêm logo
   // depois da agenda, antes das vitrines de produto. Vale em cima da home com vitrines. Desligada = a ordem da v1.90.
   const chaveEventosNoTopo = useFuncionalidade('home-eventos-no-topo')
+  const pontosMensais = useFuncionalidade('pontos-por-ganho')
   const eventosNoTopo = vitrines && chaveEventosNoTopo !== false
   const { porNaSacola, nome: naSacola } = usePorNaSacola()
   const marcaEscura = mixHex(site.colorHero, '#000000', 0.55)
@@ -742,7 +743,7 @@ export default function LandingPage() {
               <div className="grid grid-cols-3 gap-3 w-full md:w-auto md:min-w-[340px]">
                 {[
                   { icon: QrCode, label: 'Sem senha', sub: 'Login só com CPF' },
-                  { icon: Star,   label: 'Pontos válidos', sub: 'Enquanto você for ativo' },
+                  { icon: Star,   label: pontosMensais ? 'Vencimento no dia 5' : 'Validade dos pontos', sub: 'Veja os prazos no perfil' },
                   { icon: Award,  label: '100pts = R$1', sub: 'Desconto na comanda' },
                 ].map(({ icon: Icon, label, sub }) => (
                   <div key={label} className="flex flex-col items-center text-center p-4 rounded-xl border"

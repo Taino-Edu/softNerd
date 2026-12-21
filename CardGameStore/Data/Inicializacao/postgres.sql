@@ -7,6 +7,25 @@
 -- Mudou aqui? Mude também o sqlite.sql (dev) e suba a API local antes de commitar.
 -- =============================================================================
 
+CREATE TABLE IF NOT EXISTS pontos_lotes (
+    id UUID PRIMARY KEY, user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    restante INTEGER NOT NULL CHECK (restante >= 0), vence_em TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_pontos_lotes_cliente ON pontos_lotes(user_id, restante);
+CREATE INDEX IF NOT EXISTS ix_pontos_lotes_validade ON pontos_lotes(vence_em);
+CREATE TABLE IF NOT EXISTS pontos_movimentos (
+    id UUID PRIMARY KEY, user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    lote_id UUID NOT NULL REFERENCES pontos_lotes(id) ON DELETE CASCADE, ordem INTEGER NOT NULL,
+    tipo TEXT NOT NULL, origem TEXT NOT NULL, quantidade INTEGER NOT NULL,
+    saldo INTEGER NOT NULL CHECK (saldo >= 0), quando TIMESTAMPTZ NOT NULL,
+    vence_em TIMESTAMPTZ NOT NULL, responsavel UUID, motivo TEXT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_pontos_ordem ON pontos_movimentos(user_id, ordem);
+CREATE INDEX IF NOT EXISTS ix_pontos_origem ON pontos_movimentos(user_id, origem);
+CREATE TABLE IF NOT EXISTS pontos_avisos (
+    id TEXT PRIMARY KEY, criado_em TIMESTAMPTZ NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS perfis (
     id                  UUID         NOT NULL DEFAULT gen_random_uuid(),
     nome                VARCHAR(100) NOT NULL,

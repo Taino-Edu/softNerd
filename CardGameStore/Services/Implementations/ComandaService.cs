@@ -31,9 +31,22 @@ public class ComandaService : IComandaService
     private readonly IServiceScopeFactory    _scopeFactory;
     private readonly IHubContext<ComandaHub> _hub;
 
-    public ComandaService(AppDbContext db, IEmailService email, ILogger<ComandaService> logger, IServiceScopeFactory scopeFactory, IHubContext<ComandaHub> hub)
+    private readonly PontosService _pontos;
+
+    private Task<ContaPontos> ContaAsync(Comanda c, Guid autor) =>
+        _pontos.AbrirAsync(c.User!, $"Comanda {c.Id}", autor);
+
+    // Antes de ler a comanda: com dois cliques em "Fechar", o segundo espera e a encontra fechada.
+    private async Task EntrarNaFilaAsync(Guid comandaId)
+    {
+        var cliente = await _db.Comandas.Where(c => c.Id == comandaId).Select(c => c.UserId).FirstOrDefaultAsync();
+        if (cliente != Guid.Empty) await _pontos.TravarAsync(cliente);
+    }
+
+    public ComandaService(AppDbContext db, IEmailService email, ILogger<ComandaService> logger, IServiceScopeFactory scopeFactory, IHubContext<ComandaHub> hub, PontosService? pontos = null)
     {
         _db           = db;
+        _pontos = pontos ?? new(db);
         _email        = email;
         _logger       = logger;
         _scopeFactory = scopeFactory;
@@ -108,7 +121,7 @@ public class ComandaService : IComandaService
     public async Task<ComandaDto?> GetActiveComandaAsync(Guid userId)
     {
         // Se houver múltiplas abertas, retorna a mais recente
-        var comanda = await _db.Comandas
+        var comanda = await _db.Comandas.AsNoTracking()
             .Include(c => c.Items)
             .Include(c => c.User)
             .Where(c => c.UserId == userId &&
@@ -116,6 +129,7 @@ public class ComandaService : IComandaService
             .OrderByDescending(c => c.OpenedAt)
             .FirstOrDefaultAsync();
 
+        if (comanda?.User != null) await _pontos.AtualizarLeituraAsync([comanda.User]);
         return comanda == null ? null : MapToDto(comanda);
     }
 
@@ -132,11 +146,12 @@ public class ComandaService : IComandaService
 
     public async Task<ComandaDto?> GetByIdAsync(Guid comandaId)
     {
-        var comanda = await _db.Comandas
+        var comanda = await _db.Comandas.AsNoTracking()
             .Include(c => c.Items)
             .Include(c => c.User)
             .FirstOrDefaultAsync(c => c.Id == comandaId);
 
+        if (comanda?.User != null) await _pontos.AtualizarLeituraAsync([comanda.User]);
         return comanda == null ? null : MapToDto(comanda);
     }
 
@@ -321,6 +336,7 @@ public class ComandaService : IComandaService
 
     public async Task<ComandaDto> RemoveItemAsync(Guid comandaId, Guid itemId, Guid requestingUserId)
     {
+        await EntrarNaFilaAsync(comandaId);
         var item = await _db.ComandaItems.FindAsync(itemId)
             ?? throw new InvalidOperationException("Item não encontrado.");
 
@@ -333,6 +349,9 @@ public class ComandaService : IComandaService
             .Include(c => c.User)
             .FirstAsync(c => c.Id == comandaId);
 
+        if (comanda.Status is not (ComandaStatus.Aberta or ComandaStatus.EmAndamento))
+            throw new InvalidOperationException("Não é possível remover itens de uma comanda encerrada.");
+
         comanda.TotalInCents = Math.Max(0, comanda.TotalInCents - item.SubtotalInCents);
 
         await AjustarEstoqueDoItemAsync(item, item.Quantity);
@@ -342,7 +361,7 @@ public class ComandaService : IComandaService
         {
             var excess = comanda.PointsApplied - comanda.TotalInCents;
             comanda.PointsApplied = comanda.TotalInCents;
-            comanda.User!.PointsBalance += excess;
+            await (await ContaAsync(comanda, requestingUserId)).DevolverAsync(excess);
         }
 
         _db.ComandaItems.Remove(item);
@@ -373,6 +392,7 @@ public class ComandaService : IComandaService
 
     public async Task<ComandaDto> UpdateItemAsync(Guid comandaId, Guid itemId, int newQuantity, Guid adminId)
     {
+        await EntrarNaFilaAsync(comandaId);
         var item = await _db.ComandaItems.FindAsync(itemId)
             ?? throw new InvalidOperationException("Item não encontrado.");
 
@@ -407,7 +427,7 @@ public class ComandaService : IComandaService
         {
             var excess = comanda.PointsApplied - comanda.TotalInCents;
             comanda.PointsApplied  = comanda.TotalInCents;
-            comanda.User!.PointsBalance += excess;
+            await (await ContaAsync(comanda, adminId)).DevolverAsync(excess);
         }
 
         _logger.LogInformation(
@@ -449,11 +469,15 @@ public class ComandaService : IComandaService
             throw new InvalidOperationException(
                 $"Forma do segundo pagamento inválida: '{secondPaymentMethod}'. Use: {string.Join(", ", Models.MongoDB.PaymentMethod.All)}.");
 
+        await EntrarNaFilaAsync(comandaId);
         var comanda = await _db.Comandas
             .Include(c => c.Items)
             .Include(c => c.User)
             .FirstOrDefaultAsync(c => c.Id == comandaId)
             ?? throw new InvalidOperationException($"Comanda {comandaId} não encontrada.");
+
+        if (comanda.Status is not (ComandaStatus.Aberta or ComandaStatus.EmAndamento))
+            throw new InvalidOperationException("Esta comanda já foi encerrada.");
 
         if (discountInCents > 0 && discountInCents > comanda.TotalInCents - comanda.PointsApplied)
             throw new InvalidOperationException(
@@ -470,6 +494,8 @@ public class ComandaService : IComandaService
             throw new InvalidOperationException("O valor do segundo pagamento não pode cobrir o total inteiro. Selecione apenas o método principal.");
 
         var primaryAmt = hasSecond ? netTotal - secondPaymentAmountInCents : netTotal;
+        var pontos = comanda.User == null ? null : await ContaAsync(comanda, adminId);
+        if (comanda.PointsApplied > 0 && pontos != null) await pontos.ConfirmarReservaAsync();
 
         if (hasSecond)
         {
@@ -487,14 +513,7 @@ public class ComandaService : IComandaService
             }
             else if (secondPaymentMethod == PaymentPontos)
             {
-                if (comanda.User.PointsExpiresAt.HasValue && comanda.User.PointsExpiresAt.Value < DateTime.UtcNow)
-                    throw new InvalidOperationException("Os pontos do cliente estão expirados.");
-                if (comanda.User.PointsBalance < secondPaymentAmountInCents)
-                    throw new InvalidOperationException(
-                        $"Saldo de pontos insuficiente. Cliente tem {comanda.User.PointsBalance} pts, solicitado {secondPaymentAmountInCents} pts.");
-                comanda.User.PointsBalance -= secondPaymentAmountInCents;
-                comanda.User.UpdatedAt      = DateTime.UtcNow;
-                _logger.LogInformation("Split: {Pts} pontos aplicados na comanda {Id}.", secondPaymentAmountInCents, comandaId);
+                pontos!.Debitar(secondPaymentAmountInCents);
             }
             // Métodos físicos (Dinheiro/Pix/Cartão) como segundo: apenas registra, sem ação
 
@@ -591,15 +610,7 @@ public class ComandaService : IComandaService
             if (comanda.User == null)
                 throw new InvalidOperationException("Usuário não encontrado.");
 
-            if (comanda.User.PointsBalance < primaryAmt)
-                throw new InvalidOperationException(
-                    $"Saldo de pontos insuficiente. Cliente tem {comanda.User.PointsBalance} pts, faltam {primaryAmt} pts.");
-
-            comanda.User.PointsBalance -= primaryAmt;
-            comanda.User.UpdatedAt      = DateTime.UtcNow;
-            _logger.LogInformation(
-                "Comanda {Id} quitada com {Pts} pontos do usuário {UserId}. Saldo restante: {Saldo}",
-                comandaId, primaryAmt, comanda.UserId, comanda.User.PointsBalance);
+            if (primaryAmt > 0) pontos!.Debitar(primaryAmt);
         }
 
         // ── Cashback como pagamento principal ─────────────────────────────────
@@ -626,8 +637,7 @@ public class ComandaService : IComandaService
         comanda.PaymentMethod = paymentMethod;
 
         // ── Pontos de fidelidade ──────────────────────────────────────────────
-        // Não acumula quando qualquer parte do pagamento usa cashback, pontos ou crediário.
-        // Só dinheiro de verdade gera pontos (catálogo: EntraNoCaixa)
+        // Apenas dinheiro, cartão ou Pix como principal e sem complemento em cashback.
         if (comanda.User != null && Models.MongoDB.PaymentMethod.EntraNoCaixa(paymentMethod)
                                  && secondPaymentMethod != PaymentCashback)
         {
@@ -639,10 +649,7 @@ public class ComandaService : IComandaService
             var pontosGanhos = baseParaPontos / 100;
             if (pontosGanhos > 0)
             {
-                if (comanda.User.PointsExpiresAt.HasValue && comanda.User.PointsExpiresAt.Value < DateTime.UtcNow)
-                    comanda.User.PointsBalance = 0;
-                comanda.User.PointsBalance  += pontosGanhos;
-                comanda.User.PointsExpiresAt = DateTime.UtcNow.AddDays(30);
+                pontos!.Creditar(pontosGanhos);
                 _logger.LogInformation(
                     "Usuário {UserId} ganhou {Pontos} pontos na comanda {ComandaId}.",
                     comanda.UserId, pontosGanhos, comandaId);
@@ -675,6 +682,7 @@ public class ComandaService : IComandaService
 
     public async Task<ComandaDto> CancelComandaAsync(Guid comandaId, Guid adminId)
     {
+        await EntrarNaFilaAsync(comandaId);
         var comanda = await _db.Comandas
             .Include(c => c.Items)
             .Include(c => c.User)
@@ -693,8 +701,7 @@ public class ComandaService : IComandaService
         // Devolve pontos que o cliente havia aplicado nesta comanda
         if (comanda.PointsApplied > 0 && comanda.User != null)
         {
-            comanda.User.PointsBalance += comanda.PointsApplied;
-            comanda.User.UpdatedAt      = DateTime.UtcNow;
+            await (await ContaAsync(comanda, adminId)).DevolverAsync(comanda.PointsApplied);
             _logger.LogInformation(
                 "Comanda {Id} cancelada — {Pts} pontos devolvidos ao usuário {UserId}.",
                 comandaId, comanda.PointsApplied, comanda.UserId);
@@ -728,6 +735,7 @@ public class ComandaService : IComandaService
         if (string.IsNullOrWhiteSpace(motivo))
             throw new InvalidOperationException("Informe o motivo do estorno.");
 
+        await EntrarNaFilaAsync(comandaId);
         var comanda = await _db.Comandas
             .Include(c => c.Items)
             .Include(c => c.User)
@@ -780,10 +788,14 @@ public class ComandaService : IComandaService
 
         if (comanda.User != null)
         {
-            // Devolve os pontos que o cliente usou pra abater e retira os que ganhou na compra.
-            var pontosGanhos = comanda.TotalInCents / 100;
-            comanda.User.PointsBalance = Math.Max(0, comanda.User.PointsBalance + comanda.PointsApplied - pontosGanhos);
-            comanda.User.UpdatedAt     = DateTime.UtcNow;
+            var conta = await ContaAsync(comanda, adminId);
+            var principal = comanda.TotalInCents - comanda.SecondPaymentAmountInCents;
+            int gastos = comanda.PointsApplied
+                + (comanda.PaymentMethod == PaymentPontos ? principal : 0)
+                + (comanda.SecondPaymentMethod == PaymentPontos ? comanda.SecondPaymentAmountInCents : 0);
+            int ganhos = Models.MongoDB.PaymentMethod.EntraNoCaixa(comanda.PaymentMethod) && comanda.SecondPaymentMethod != PaymentCashback
+                ? (comanda.SecondPaymentMethod == PaymentPontos ? principal : comanda.TotalInCents) / 100 : 0;
+            await conta.EstornarAsync(gastos, ganhos, comanda.ClosedAt ?? comanda.OpenedAt);
         }
 
         if (crediario is not null)
@@ -807,13 +819,14 @@ public class ComandaService : IComandaService
 
     public async Task<IEnumerable<ComandaDto>> GetActiveCommandasForDashboardAsync()
     {
-        var comandas = await _db.Comandas
+        var comandas = await _db.Comandas.AsNoTracking()
             .Include(c => c.Items)
             .Include(c => c.User)
             .Where(c => c.Status == ComandaStatus.Aberta || c.Status == ComandaStatus.EmAndamento)
             .OrderByDescending(c => c.OpenedAt)
             .ToListAsync();
 
+        await _pontos.AtualizarLeituraAsync(comandas.Select(c => c.User).OfType<User>());
         return comandas.Select(MapToDto).ToList();
     }
 
@@ -855,6 +868,7 @@ public class ComandaService : IComandaService
 
     public async Task<ComandaDto> ApplyPointsAsync(Guid comandaId, Guid userId, int points)
     {
+        await EntrarNaFilaAsync(comandaId);
         var comanda = await _db.Comandas
             .Include(c => c.Items)
             .Include(c => c.User)
@@ -871,20 +885,9 @@ public class ComandaService : IComandaService
         if (comanda.PointsApplied > 0)
             throw new InvalidOperationException("Pontos já foram aplicados nesta comanda.");
 
-        var user = await _db.Users.FindAsync(userId)
-            ?? throw new InvalidOperationException("Usuário não encontrado.");
-
-        if (user.PointsExpiresAt.HasValue && user.PointsExpiresAt.Value < DateTime.UtcNow)
-            throw new InvalidOperationException("Seus pontos estão expirados.");
-
-        if (user.PointsBalance < points)
-            throw new InvalidOperationException($"Saldo insuficiente. Você tem {user.PointsBalance} pontos.");
-
-        // Não permite abater mais do que o total da comanda
+        var conta = await ContaAsync(comanda, userId);
         var pontosAplicados = Math.Min(points, comanda.TotalInCents);
-
-        user.PointsBalance   -= pontosAplicados;
-        user.UpdatedAt        = DateTime.UtcNow;
+        conta.Debitar(pontosAplicados, "Reserva");
         comanda.PointsApplied = pontosAplicados;
 
         await _db.SaveChangesAsync();
@@ -896,6 +899,7 @@ public class ComandaService : IComandaService
 
     public async Task<ComandaDto> RemovePointsAsync(Guid comandaId, Guid requestingUserId)
     {
+        await EntrarNaFilaAsync(comandaId);
         var comanda = await _db.Comandas
             .Include(c => c.Items)
             .Include(c => c.User)
@@ -919,12 +923,8 @@ public class ComandaService : IComandaService
                 throw new UnauthorizedAccessException("Sem permissão para remover pontos desta comanda.");
         }
 
-        var user = await _db.Users.FindAsync(comanda.UserId)
-            ?? throw new InvalidOperationException("Usuário da comanda não encontrado.");
-
-        var pontosDevolvidos   = comanda.PointsApplied;
-        user.PointsBalance    += pontosDevolvidos;
-        user.UpdatedAt         = DateTime.UtcNow;
+        var pontosDevolvidos = comanda.PointsApplied;
+        await (await ContaAsync(comanda, requestingUserId)).DevolverAsync(pontosDevolvidos);
         comanda.PointsApplied  = 0;
 
         await _db.SaveChangesAsync();

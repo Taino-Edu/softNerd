@@ -40,7 +40,7 @@
 | `/admin/site` | `app/admin/site/page.tsx` | `ui/PageHeader` |
 | `/admin/sobre` | `app/admin/sobre/page.tsx` | `ui/PageHeader` |
 | `/admin/timer` | `app/admin/timer/page.tsx` | `ui/Switch` |
-| `/admin/usuarios` | `app/admin/usuarios/page.tsx` | `admin/DeckViewerModal`, `ui/Badge` |
+| `/admin/usuarios` | `app/admin/usuarios/page.tsx` | `admin/DeckViewerModal`, `cliente/ExtratoPontos`, `ui/Badge` |
 | `/admin/venda-avulsa` | `app/admin/venda-avulsa/page.tsx` | `PagamentoIcone`, `admin/PdvVenda`, `ui/PageHeader` |
 | `/cadastro` | `app/cadastro/page.tsx` | `auth/Moldura` |
 | `/campeonato/[id]` | `app/campeonato/[id]/page.tsx` | — |
@@ -51,7 +51,7 @@
 | `/cliente/decks` | `app/cliente/decks/page.tsx` | `cliente/CabecalhoCliente` |
 | `/cliente/mercado` | `app/cliente/mercado/page.tsx` | `cliente/CabecalhoCliente`, `loja/MercadoCartasLoja` |
 | `/cliente` | `app/cliente/page.tsx` | `cliente/AbrirComandaPelaConta`, `cliente/AvatarCliente`, `cliente/NotificationBell` |
-| `/cliente/perfil` | `app/cliente/perfil/page.tsx` | `PixReservaModal`, `cliente/AbrirComandaPelaConta`, `cliente/ContaCrediarioCliente`, `cliente/MinhaLiga`, `pokemon/EscolherPokemon`, `pokemon/ParceiroDaConta` |
+| `/cliente/perfil` | `app/cliente/perfil/page.tsx` | `PixReservaModal`, `cliente/AbrirComandaPelaConta`, `cliente/ContaCrediarioCliente`, `cliente/ExtratoPontos`, `cliente/MinhaLiga`, `pokemon/EscolherPokemon`, `pokemon/ParceiroDaConta` |
 | `/cliente/reserva/carrinho` | `app/cliente/reserva/carrinho/page.tsx` | `loja/MenuLoja` |
 | `/entrar` | `app/entrar/page.tsx` | `GoogleLoginButton`, `auth/Moldura` |
 | `/lgpd` | `app/lgpd/page.tsx` | `ThemeToggle` |
@@ -121,6 +121,7 @@ Mudou um componente? Confira as telas da última coluna.
 | `cliente/AvatarCliente` | `AvatarCliente` | `app/cliente/page.tsx`<br>`app/produtos/[id]/page.tsx` |
 | `cliente/CabecalhoCliente` | `CabecalhoCliente` | `app/cliente/configuracoes/page.tsx`<br>`app/cliente/decks/page.tsx`<br>`app/cliente/mercado/page.tsx`<br>`components/loja/MercadoCartasLoja.tsx` |
 | `cliente/ContaCrediarioCliente` | `ContaCrediarioCliente` | `app/cliente/perfil/page.tsx` |
+| `cliente/ExtratoPontos` | `ExtratoPontos` | `app/admin/usuarios/page.tsx`<br>`app/cliente/perfil/page.tsx` |
 | `cliente/MinhaLiga` | `MinhaLiga` | `app/cliente/perfil/page.tsx` |
 | `cliente/NotificationBell` | `NotificationBell` | `app/cliente/page.tsx` |
 | `liga/AnimacaoResultado` | `AnimacaoResultado` | `app/liga/jogar/page.tsx` |

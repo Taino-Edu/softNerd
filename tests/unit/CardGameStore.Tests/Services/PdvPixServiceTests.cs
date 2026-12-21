@@ -328,6 +328,72 @@ public class PdvPixServiceTests
         vendas.Verify(v => v.RegisterAsync(It.IsAny<VendaAvulsaRequest>(), It.IsAny<Guid>(), It.IsAny<string>()), Times.Once);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Pontos_PagamentoDividido_NaoDebitaSeVencidoOuMongoFalha(bool vencido)
+    {
+        using var db = CreateDb();
+        var cliente = new User { Name = "Cliente", PointsBalance = 3000,
+            PointsExpiresAt = DateTime.UtcNow.AddDays(vencido ? -1 : 1) };
+        var produto = new Product { Name = "Booster", Category = "MTG", PriceInCents = 3000, StockQuantity = 5, IsActive = true };
+        db.Users.Add(cliente);
+        db.Products.Add(produto);
+        await db.SaveChangesAsync();
+        var colecao = new Mock<IMongoCollection<CardGameStore.Models.MongoDB.VendaAvulsa>>();
+        colecao.Setup(c => c.InsertOneAsync(It.IsAny<CardGameStore.Models.MongoDB.VendaAvulsa>(), It.IsAny<InsertOneOptions>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new TimeoutException("Mongo fora"));
+        var mongo = new Mock<IMongoDatabase>();
+        mongo.Setup(m => m.GetCollection<CardGameStore.Models.MongoDB.VendaAvulsa>(It.IsAny<string>(), It.IsAny<MongoCollectionSettings>()))
+            .Returns(colecao.Object);
+        var service = new VendaAvulsaService(db, mongo.Object, NullLogger<VendaAvulsaService>.Instance,
+            Mock.Of<IServiceScopeFactory>(), Mock.Of<IHubContext<ComandaHub>>());
+        var acao = () => service.RegisterAsync(new VendaAvulsaRequest
+        {
+            PaymentMethod = "Pix", UserId = cliente.Id, SecondPaymentMethod = "Pontos", SecondPaymentAmountInCents = 2000,
+            Items = [new VendaAvulsaItemRequest { ProductId = produto.Id, Quantity = 1 }]
+        }, AdminId, "Caixa");
+        if (vencido)
+        {
+            await acao.Should().ThrowAsync<InvalidOperationException>().WithMessage("*expirados*");
+            colecao.VerifyNoOtherCalls();
+        }
+        else await acao.Should().ThrowAsync<TimeoutException>();
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        Assert.Equal(3000, (await db.Users.SingleAsync()).PointsBalance);
+        Assert.Equal(5, (await db.Products.SingleAsync()).StockQuantity);
+        Assert.Empty(db.PontosMovimentos);
+    }
+
+    [Theory]
+    [InlineData(null, 0, 50)]
+    [InlineData("Pontos", 2000, 30)]
+    [InlineData("Cashback", 2000, 0)]
+    public async Task Pontos_VendaDividida_GanhaComoNaComanda(string? segunda, int valor, int ganhos)
+    {
+        using var db = CreateDb();
+        var cliente = new User { Name = "Cliente", PointsBalance = 3000, BalanceInCents = 3000, PointsExpiresAt = DateTime.UtcNow.AddDays(9) };
+        var produto = new Product { Name = "Booster", Category = "MTG", PriceInCents = 5000, StockQuantity = 5, IsActive = true };
+        db.Users.Add(cliente);
+        db.Products.Add(produto);
+        await db.SaveChangesAsync();
+        var mongo = new Mock<IMongoDatabase>();
+        mongo.Setup(m => m.GetCollection<CardGameStore.Models.MongoDB.VendaAvulsa>(It.IsAny<string>(), It.IsAny<MongoCollectionSettings>()))
+            .Returns(Mock.Of<IMongoCollection<CardGameStore.Models.MongoDB.VendaAvulsa>>());
+        var hub = new Mock<IHubContext<ComandaHub>> { DefaultValue = DefaultValue.Mock };
+        var service = new VendaAvulsaService(db, mongo.Object, NullLogger<VendaAvulsaService>.Instance,
+            Mock.Of<IServiceScopeFactory>(), hub.Object);
+
+        await service.RegisterAsync(new VendaAvulsaRequest
+        {
+            PaymentMethod = "Dinheiro", UserId = cliente.Id, SecondPaymentMethod = segunda, SecondPaymentAmountInCents = valor,
+            Items = [new VendaAvulsaItemRequest { ProductId = produto.Id, Quantity = 1 }]
+        }, AdminId, "Caixa");
+
+        Assert.Equal(ganhos, await db.PontosMovimentos.Where(m => m.Tipo == "Ganho").SumAsync(m => m.Quantidade));
+    }
+
     [Fact]
     public async Task Registrar_MongoFalha_DevolveOEstoqueBaixado()
     {

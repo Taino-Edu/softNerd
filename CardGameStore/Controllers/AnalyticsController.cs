@@ -208,8 +208,10 @@ public class AnalyticsController : ControllerBase
 
         var usuarios = await _db.Users
             .Where(u => u.IsActive && u.Role == UserRole.Customer)
-            .Select(u => new { u.Id, u.Name, u.Email, u.WhatsApp, u.PointsBalance, u.PointsExpiresAt })
+            .Select(u => new User { Id = u.Id, Name = u.Name, Email = u.Email, WhatsApp = u.WhatsApp,
+                PointsBalance = u.PointsBalance, PointsExpiresAt = u.PointsExpiresAt })
             .ToListAsync();
+        await new Services.Implementations.PontosService(_db).AtualizarLeituraAsync(usuarios);
 
         // ── Comandas do período ───────────────────────────────────────────────
         IQueryable<Comanda> comandasQ = _db.Comandas

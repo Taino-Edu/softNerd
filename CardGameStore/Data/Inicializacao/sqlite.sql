@@ -6,6 +6,25 @@
 -- (ColunasSqlite), uma por vez, com o erro de coluna duplicada engolido.
 -- =============================================================================
 
+CREATE TABLE IF NOT EXISTS pontos_lotes (
+    id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    restante INTEGER NOT NULL CHECK (restante >= 0), vence_em TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_pontos_lotes_cliente ON pontos_lotes(user_id, restante);
+CREATE INDEX IF NOT EXISTS ix_pontos_lotes_validade ON pontos_lotes(vence_em);
+CREATE TABLE IF NOT EXISTS pontos_movimentos (
+    id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    lote_id TEXT NOT NULL REFERENCES pontos_lotes(id) ON DELETE CASCADE, ordem INTEGER NOT NULL,
+    tipo TEXT NOT NULL, origem TEXT NOT NULL, quantidade INTEGER NOT NULL,
+    saldo INTEGER NOT NULL CHECK (saldo >= 0), quando TEXT NOT NULL,
+    vence_em TEXT NOT NULL, responsavel TEXT, motivo TEXT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_pontos_ordem ON pontos_movimentos(user_id, ordem);
+CREATE INDEX IF NOT EXISTS ix_pontos_origem ON pontos_movimentos(user_id, origem);
+CREATE TABLE IF NOT EXISTS pontos_avisos (
+    id TEXT PRIMARY KEY, criado_em TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS user_sessions (
     id           TEXT     NOT NULL PRIMARY KEY,
     user_id      TEXT     NOT NULL,

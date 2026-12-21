@@ -62,9 +62,16 @@ public static class Funcionalidades
     public const string CadastroCartaTelas = "cadastro-carta-telas";
     public const string LigaPontoParticipacao = "liga-ponto-participacao";
     public const string PdvPixQr = "pdv-pix-qr";
+    public const string PontosPorGanho = "pontos-por-ganho";
 
     public static readonly IReadOnlyList<Funcionalidade> Catalogo =
     [
+
+        new(PontosPorGanho,
+            Nome: "Pontos com vencimento mensal no dia 5",
+            OQueMuda: "Os pontos de um mês valem até o fim do dia 5 do segundo mês seguinte. Os de dezembro, por exemplo, valem até 5 de fevereiro. Usa primeiro os que vencem antes e avisa por e-mail e no aplicativo.",
+            SeDesligar: "Suspende os avisos e volta a renovar todo o saldo válido por 30 dias a cada ganho. Preserva o extrato e os prazos já concedidos até o próximo ganho.",
+            Padrao: true, Desde: "v1.107.0", RevisarEm: new DateOnly(2027, 2, 18)),
 
         new(LigaPontoParticipacao,
             Nome:       "Liga: ponto de participação pra todos",

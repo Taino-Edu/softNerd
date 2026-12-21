@@ -98,6 +98,14 @@ public class EmailService : IEmailService
         await SendAsync(toEmail, toName, $"Crediário aberto — {Common.Dinheiro.Brl(valor)} vence em {venc}", body);
     }
 
+    public Task SendPontosLembreteAsync(string toEmail, string toName, string assunto, string mensagem)
+    {
+        var texto = System.Text.Encodings.Web.HtmlEncoder.Default.Encode(mensagem);
+        return SendAsync(toEmail, toName, assunto,
+            $"<h2>Seus pontos de fidelidade</h2><p>{texto}</p><p>Confira o extrato na aba Pontos do seu perfil.</p>",
+            propagarFalha: true);
+    }
+
     public async Task SendCrediarioLembreteAsync(string toEmail, string toName, string assunto, string mensagem)
     {
         // Escapa linha a linha: o HtmlEncoder também codificaria a quebra de linha
@@ -500,7 +508,7 @@ public class EmailService : IEmailService
 
     // ── Interno ───────────────────────────────────────────────────────────────
 
-    private async Task SendAsync(string toEmail, string toName, string subject, string htmlBody)
+    private async Task SendAsync(string toEmail, string toName, string subject, string htmlBody, bool propagarFalha = false)
     {
         var host     = _config["SmtpSettings:Host"];
         var portStr  = _config["SmtpSettings:Port"];
@@ -511,6 +519,7 @@ public class EmailService : IEmailService
 
         if (string.IsNullOrWhiteSpace(host) || string.IsNullOrWhiteSpace(password))
         {
+            if (propagarFalha) throw new InvalidOperationException("SMTP não configurado.");
             _logger.LogWarning(
                 "EmailService: SmtpSettings não configurado. Email para {To} ('{Subject}') não foi enviado.",
                 toEmail, subject);
@@ -543,6 +552,7 @@ public class EmailService : IEmailService
         {
             // Falha de email não derruba o fluxo principal
             _logger.LogError(ex, "Falha ao enviar email '{Subject}'", subject.Replace("\r", "").Replace("\n", ""));
+            if (propagarFalha) throw;
         }
     }
 }

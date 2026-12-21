@@ -127,6 +127,7 @@ public class UserProfileDto
     public string?   ProfileImageUrl { get; set; }
     public string    Role            { get; set; } = string.Empty;
     public int       PointsBalance   { get; set; }
+    public int       PointsExpiring  { get; set; }
     public DateTime? PointsExpiresAt { get; set; }
     public bool      PointsExpired   { get; set; }
     public int       BalanceInCents  { get; set; }

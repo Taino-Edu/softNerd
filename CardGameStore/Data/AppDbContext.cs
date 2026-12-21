@@ -21,6 +21,9 @@ public class AppDbContext : DbContext
     // -------------------------------------------------------------------------
 
     public DbSet<User>                    Users                    { get; set; }
+    public DbSet<PontosLote> PontosLotes { get; set; }
+    public DbSet<PontosMovimento> PontosMovimentos { get; set; }
+    public DbSet<PontosAviso> PontosAvisos { get; set; }
     public DbSet<UserSession>             UserSessions             { get; set; }
     public DbSet<Product>                 Products                 { get; set; }
     public DbSet<ProductCategory>         ProductCategories        { get; set; }
@@ -383,6 +386,11 @@ public class AppDbContext : DbContext
             entity.HasIndex(l => l.VendaAvulsaId)
                   .HasDatabaseName("ix_crediario_lancamentos_venda");
         });
+
+        // Pontos de fidelidade. Cascade só pega conta de operador: cliente é anonimizado, nunca apagado.
+        modelBuilder.Entity<PontosLote>().HasOne<User>().WithMany().HasForeignKey(l => l.UserId).OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<PontosMovimento>().HasOne<User>().WithMany().HasForeignKey(m => m.UserId).OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<PontosMovimento>().HasOne<PontosLote>().WithMany().HasForeignKey(m => m.LoteId).OnDelete(DeleteBehavior.Cascade);
 
         // =====================================================================
         // CREDIARIO AVISO

@@ -322,6 +322,22 @@ public class ComandaServiceTests
     // ── Aplicar pontos ────────────────────────────────────────────────────────
 
     [Fact]
+    public async Task PagamentoPrincipalComPontos_BloqueiaSaldoVencido()
+    {
+        using var db = CreateDb(nameof(PagamentoPrincipalComPontos_BloqueiaSaldoVencido));
+        var service = CreateService(db);
+        var (user, product, comanda) = await SeedAsync(db);
+        user.PointsBalance = 3000;
+        user.PointsExpiresAt = DateTime.UtcNow.AddMinutes(-1);
+        await db.SaveChangesAsync();
+        await service.AddItemAsync(user.Id, new AddItemToComandaRequest { ProductId = product.Id, Quantity = 1 });
+        var fechar = () => service.CloseComandaAsync(comanda.Id, Guid.NewGuid(), "Pontos");
+        await fechar.Should().ThrowAsync<InvalidOperationException>().WithMessage("*expirados*");
+        db.ChangeTracker.Clear();
+        Assert.NotEqual(ComandaStatus.Fechada, (await db.Comandas.SingleAsync()).Status);
+    }
+
+    [Fact]
     public async Task ApplyPoints_DeveReduzirSaldoERegistrarNaComanda()
     {
         var db      = CreateDb(nameof(ApplyPoints_DeveReduzirSaldoERegistrarNaComanda));

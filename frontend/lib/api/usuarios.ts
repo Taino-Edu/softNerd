@@ -13,7 +13,7 @@ export interface UserSummary {
 export interface UserProfile {
   id: string; name: string; email: string | null
   cpf: string | null; whatsApp: string | null; role: string; profileImageUrl: string | null
-  pointsBalance: number; pointsExpiresAt: string | null
+  pointsBalance: number; pointsExpiring: number; pointsExpiresAt: string | null
   pointsExpired: boolean; balanceInCents: number; createdAt: string
   /** Conta completa = senha + e-mail. Quick-login cria conta semi-criada (false) —
    * o site exige completar (CompleteProfileGuard) pra redefinição de senha funcionar. */
@@ -163,7 +163,19 @@ export interface ClienteHistoricoDto {
   campeonatos: ClienteHistoricoCampeonato[]
 }
 
+export interface ExtratoDePontos {
+  saldo: number
+  mensal: boolean
+  vencimentos: { restante: number; venceEm: string }[]
+  movimentos: {
+    ordem: number; tipo: string; origem: string; quantidade: number; saldo: number
+    quando: string; venceEm: string; loteId: string; motivo?: string | null; responsavel?: string | null
+  }[]
+}
+
 export const userApi = {
+  extratoPontos: (id?: string, antes?: number, signal?: AbortSignal) =>
+    api.get<ExtratoDePontos>(id ? `/api/user/${id}/pontos` : '/api/user/me/pontos', { params: { antes }, signal }),
   list:      (search?: string, role?: string) => api.get<UserSummary[]>('/api/user', { params: { search, role } }),
   getById:   (id: string)      => api.get<UserSummary>(`/api/user/${id}`),
   me:        ()                => api.get<UserProfile>('/api/user/me'),

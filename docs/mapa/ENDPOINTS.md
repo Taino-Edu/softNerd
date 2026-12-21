@@ -2,7 +2,7 @@
 
 > Gerado por `python scripts/gerar-mapa.py` — não edite à mão, rode o script de novo.
 
-281 endpoints em 37 controllers. "Quem" = política de acesso (`AdminOnly` = admin/operador, `OwnerOnly` = só o dono, `logado` = qualquer usuário logado).
+283 endpoints em 37 controllers. "Quem" = política de acesso (`AdminOnly` = admin/operador, `OwnerOnly` = só o dono, `logado` = qualquer usuário logado).
 
 "Função no front" é a chamada em `frontend/lib/api/` (um arquivo por assunto); "Telas" são os arquivos que usam essa função (ou chamam a rota direto). Endpoint sem tela = só usado por robô, webhook, integração ou ninguém.
 
@@ -41,7 +41,7 @@
 - [Timer](#timer) (4)
 - [Torneio](#torneio) (24)
 - [Upload](#upload) (3)
-- [User](#user) (15)
+- [User](#user) (17)
 - [VendaAvulsa](#vendaavulsa) (9)
 - [Vigia](#vigia) (5)
 
@@ -61,8 +61,8 @@
 |---|---|---|---|---|---|
 | GET | `/api/analytics/clientes` | AdminOnly | `GetClienteInsights` (193) | `analyticsApi.clientes` | `app/admin/relatorios/page.tsx`<br>`app/admin/usuarios/page.tsx`<br>`components/admin/TopClientes.tsx` |
 | GET | `/api/analytics/dashboard` | AdminOnly | `GetDashboard` (46) | — | — |
-| GET | `/api/analytics/extrato` | AdminOnly | `Extrato` (791) | `analyticsApi.extrato` | `app/admin/financeiro/page.tsx` |
-| GET | `/api/analytics/financeiro` | AdminOnly | `GetFinanceiro` (374) | `analyticsApi.financeiro` | `app/admin/dashboard/page.tsx`<br>`app/admin/financeiro/page.tsx`<br>`app/admin/relatorios/page.tsx` |
+| GET | `/api/analytics/extrato` | AdminOnly | `Extrato` (793) | `analyticsApi.extrato` | `app/admin/financeiro/page.tsx` |
+| GET | `/api/analytics/financeiro` | AdminOnly | `GetFinanceiro` (376) | `analyticsApi.financeiro` | `app/admin/dashboard/page.tsx`<br>`app/admin/financeiro/page.tsx`<br>`app/admin/relatorios/page.tsx` |
 
 ## Announcement
 
@@ -546,16 +546,18 @@
 | DELETE | `/api/user/me` | CustomerOrAdmin | `DeleteMe` (135) | `userApi.deleteMe` | — |
 | GET | `/api/user/me` | logado | `GetMe` (90) | `userApi.me` | `app/cliente/decks/[id]/page.tsx`<br>`app/cliente/page.tsx`<br>`app/cliente/perfil/page.tsx`<br>`app/produtos/[id]/page.tsx`<br>`components/CompleteProfileGuard.tsx` |
 | PUT | `/api/user/me` | CustomerOrAdmin | `UpdateMe` (105) | `userApi.updateMe` | `app/cliente/perfil/page.tsx` |
-| GET | `/api/user/me/preferences` | logado | `GetPreferences` (426) | `userApi.getPreferences` | `contexts/PreferencesContext.tsx` |
-| PUT | `/api/user/me/preferences` | logado | `UpdatePreferences` (442) | `userApi.updatePreferences` | `contexts/PreferencesContext.tsx` |
-| DELETE | `/api/user/{id:guid}` | AdminOnly | `DeleteUser` (510) | `userApi.adminDelete` | `app/admin/usuarios/page.tsx` |
+| GET | `/api/user/me/pontos` | logado | `MeusPontos` (172) | `userApi.extratoPontos` | `components/cliente/ExtratoPontos.tsx` |
+| GET | `/api/user/me/preferences` | logado | `GetPreferences` (435) | `userApi.getPreferences` | `contexts/PreferencesContext.tsx` |
+| PUT | `/api/user/me/preferences` | logado | `UpdatePreferences` (451) | `userApi.updatePreferences` | `contexts/PreferencesContext.tsx` |
+| DELETE | `/api/user/{id:guid}` | AdminOnly | `DeleteUser` (519) | `userApi.adminDelete` | `app/admin/usuarios/page.tsx` |
 | GET | `/api/user/{id:guid}` | AdminOnly | `GetById` (159) | `userApi.getById` | `components/admin/PdvVenda.tsx` |
-| PUT | `/api/user/{id:guid}` | AdminOnly | `AdminUpdateUser` (226) | `userApi.adminUpdate` | `app/admin/usuarios/page.tsx` |
-| POST | `/api/user/{id:guid}/balance` | AdminOnly | `AdjustBalance` (203) | `userApi.adjustBalance` | `app/admin/usuarios/page.tsx` |
-| GET | `/api/user/{id:guid}/historico` | AdminOnly | `GetHistorico` (279) | `userApi.historico` | `app/admin/usuarios/page.tsx` |
-| PUT | `/api/user/{id:guid}/perfil` | AdminOnly | `AtualizarPerfil` (463) | `userApi.adminUpdatePerfil` | `app/admin/usuarios/page.tsx` |
-| POST | `/api/user/{id:guid}/points` | AdminOnly | `AddPoints` (177) | `userApi.addPoints` | `app/admin/usuarios/page.tsx` |
-| PUT | `/api/user/{id:guid}/reset-password` | AdminOnly | `AdminResetPassword` (253) | `userApi.adminResetPassword` | `app/admin/usuarios/page.tsx` |
+| PUT | `/api/user/{id:guid}` | AdminOnly | `AdminUpdateUser` (235) | `userApi.adminUpdate` | `app/admin/usuarios/page.tsx` |
+| POST | `/api/user/{id:guid}/balance` | AdminOnly | `AdjustBalance` (212) | `userApi.adjustBalance` | `app/admin/usuarios/page.tsx` |
+| GET | `/api/user/{id:guid}/historico` | AdminOnly | `GetHistorico` (288) | `userApi.historico` | `app/admin/usuarios/page.tsx` |
+| PUT | `/api/user/{id:guid}/perfil` | AdminOnly | `AtualizarPerfil` (472) | `userApi.adminUpdatePerfil` | `app/admin/usuarios/page.tsx` |
+| POST | `/api/user/{id:guid}/points` | AdminOnly | `AddPoints` (186) | `userApi.addPoints` | `app/admin/usuarios/page.tsx` |
+| GET | `/api/user/{id:guid}/pontos` | AdminOnly | `ExtratoPontos` (177) | `userApi.extratoPontos` | `components/cliente/ExtratoPontos.tsx` |
+| PUT | `/api/user/{id:guid}/reset-password` | AdminOnly | `AdminResetPassword` (262) | `userApi.adminResetPassword` | `app/admin/usuarios/page.tsx` |
 
 ## VendaAvulsa
 
